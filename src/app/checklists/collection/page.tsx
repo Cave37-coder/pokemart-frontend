@@ -28,6 +28,19 @@ function CollectionInner() {
   const [d, setD] = useState<Detail | null>(null);
   const [missing, setMissing] = useState(false);
   const [adding, setAdding] = useState(false);
+  // 2026-11-29, Michael: click a card to see it big (index into d.items), flick with arrows / left-right keys.
+  const [zoomIdx, setZoomIdx] = useState<number | null>(null);
+  useEffect(() => {
+    if (zoomIdx === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      const n = d?.items.length || 0;
+      if (e.key === 'Escape') setZoomIdx(null);
+      else if (e.key === 'ArrowLeft') setZoomIdx(i => (i !== null && i > 0 ? i - 1 : i));
+      else if (e.key === 'ArrowRight') setZoomIdx(i => (i !== null && i < n - 1 ? i + 1 : i));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomIdx, d]);
 
   const load = useCallback(() => {
     if (!id) return;
@@ -95,14 +108,14 @@ function CollectionInner() {
         <div style={{ color: '#777', textAlign: 'center', padding: 30 }}>Nothing here yet — tap “+ Add cards”.</div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12 }}>
-          {d.items.map(it => {
+          {d.items.map((it, itIdx) => {
             const base = it.price_paid ?? it.value_when_added;
             const delta = base != null ? (it.price - base) * it.quantity : null;
             return (
               <div key={it.id} style={{ ...box, padding: 8, textAlign: 'center' }}>
                 {it.image_url
                   // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={it.image_url} alt={it.name} style={{ width: '100%', borderRadius: 6, aspectRatio: '5/7', objectFit: 'contain' }} />
+                  ? <img src={it.image_url} alt={it.name} onClick={() => setZoomIdx(itIdx)} style={{ width: '100%', borderRadius: 6, aspectRatio: '5/7', objectFit: 'contain', cursor: 'zoom-in' }} />
                   : <div style={{ aspectRatio: '5/7', background: '#1e1e2a', borderRadius: 6 }} />}
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginTop: 6 }}>{it.name}</div>
                 <div style={{ fontSize: 11, color: '#888' }}>{it.set_name} · {it.number} · {VLABEL[it.variant] || it.variant}</div>
@@ -121,6 +134,37 @@ function CollectionInner() {
           })}
         </div>
       )}
+
+      {zoomIdx !== null && d.items[zoomIdx] && (() => {
+        const it = d.items[zoomIdx];
+        const arrow = (label: string, aria: string, side: 'left' | 'right', to: number | null) => (
+          <button aria-label={aria} disabled={to === null} onClick={(e) => { e.stopPropagation(); if (to !== null) setZoomIdx(to); }}
+            style={{ position: 'absolute', top: '50%', [side]: 10, transform: 'translateY(-50%)', width: 42, height: 42, borderRadius: '50%', border: '1px solid #2a2a3a', background: 'rgba(18,18,26,0.9)', color: '#fff', fontSize: 22, cursor: to === null ? 'default' : 'pointer', opacity: to === null ? 0.25 : 1, zIndex: 2 } as React.CSSProperties}>{label}</button>
+        );
+        return (
+          <div role="dialog" aria-modal="true" onClick={() => setZoomIdx(null)}
+            style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+            <div onClick={(e) => e.stopPropagation()} style={{ position: 'relative', background: '#1a1a24', border: '1px solid #2a2a3a', borderRadius: 12, maxWidth: 520, width: '100%', maxHeight: '94vh', overflow: 'auto', padding: 20, textAlign: 'center' }}>
+              {arrow('‹', 'Previous card', 'left', zoomIdx > 0 ? zoomIdx - 1 : null)}
+              {arrow('›', 'Next card', 'right', zoomIdx < d.items.length - 1 ? zoomIdx + 1 : null)}
+              <button aria-label="Close" onClick={() => setZoomIdx(null)} style={{ position: 'absolute', top: 8, right: 10, background: 'transparent', border: 'none', color: '#a0a0b0', fontSize: 26, cursor: 'pointer', zIndex: 3, lineHeight: 1 }}>×</button>
+              {it.image_url
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={it.image_url} alt={it.name} style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 10 }} />
+                : <div style={{ height: 300, background: '#1e1e2a', borderRadius: 10 }} />}
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#fff', marginTop: 10 }}>{it.name}</div>
+              <div style={{ fontSize: 12, color: '#888' }}>{it.set_name} · {it.number} · {VLABEL[it.variant] || it.variant}</div>
+              <div style={{ fontSize: 14, color: '#ff6b35', fontWeight: 700, margin: '6px 0' }}>{money(it.price)}{it.quantity > 1 ? ` × ${it.quantity}` : ''}</div>
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
+                <button onClick={() => setQty(it, it.quantity - 1)} style={{ ...qtyBtn, width: 34, height: 34, fontSize: 18 }}>{it.quantity === 1 ? '🗑' : '−'}</button>
+                <span style={{ fontSize: 16, minWidth: 24, color: '#22c55e', fontWeight: 700 }}>{it.quantity}</span>
+                <button onClick={() => setQty(it, it.quantity + 1)} style={{ ...qtyBtn, width: 34, height: 34, fontSize: 18 }}>+</button>
+              </div>
+              <div style={{ fontSize: 11, color: '#555', marginTop: 8 }}>{zoomIdx + 1} / {d.items.length} · use ← → keys to browse</div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

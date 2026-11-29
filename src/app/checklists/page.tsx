@@ -15,6 +15,7 @@ import {
 } from '@/lib/checklistData';
 import type { Variant, Card, SetData, SetMeta } from '@/lib/checklistData';
 import CollectionHome from '@/components/CollectionHome';
+import ChecklistZoomModal from '@/components/ChecklistZoomModal';
 
 // Rotating palette for the "Select All" rarity pills (Michael, 2026-09-16
 // round 3) -- purely cosmetic so a set with many rarity tiers stays visually
@@ -572,6 +573,45 @@ function Checklist({ code, sub, onBack }: { code: string; sub?: 'pikachu' | null
       })
       .catch(() => {});
   }, [storageCode]);
+  // 2026-11-29, Michael: capture MULTIPLES -- how many of each print the customer owns (per variant, no gross total),
+  // plus a big-card pop-up. qtys is only filled for keys owned more than once; owned with no entry = 1.
+  const [qtys, setQtys] = useState<Record<string, number>>({});
+  const [zoomNum, setZoomNum] = useState<string | null>(null);
+  useEffect(() => {
+    setQtys({});
+    if (typeof window === 'undefined' || !localStorage.getItem('access_token')) return;
+    authFetch(`/api/checklists/quantities/?card_set=${encodeURIComponent(storageCode)}`)
+      .then(r => (r.ok ? r.json() : {}))
+      .then((d: Record<string, number>) => { if (d && typeof d === 'object') setQtys(d); })
+      .catch(() => {});
+  }, [storageCode]);
+  const setQty = (key: string, n: number, zar: number) => {
+    if (typeof window === 'undefined' || !localStorage.getItem('access_token')) { router.push('/auth/login'); return; }
+    const count = Math.max(0, Math.min(999, Math.floor(n)));
+    const prevChecked = !!checks[key];
+    const prevQty = qtys[key] || (prevChecked ? 1 : 0);
+    const apply = (c: number) => {
+      setChecks(prev => {
+        const next = { ...prev };
+        if (c > 0) next[key] = true; else delete next[key];
+        saveChecks(storageCode, next);
+        return next;
+      });
+      setQtys(prev => { const next = { ...prev }; if (c > 1) next[key] = c; else delete next[key]; return next; });
+      setMeta(prev => {
+        const next = { ...prev };
+        if (c <= 0) delete next[key];
+        else if (!next[key]) next[key] = { value: zar > 0 ? zar : null, paid: null };
+        return next;
+      });
+    };
+    apply(count);
+    authFetch('/api/checklists/quantity/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ card_set: storageCode, card_key: key, quantity: count, value: zar > 0 ? zar : null }),
+    }).catch(() => apply(prevQty));
+  };
   const setPaid = (key: string) => {
     const cur = meta[key]?.paid;
     const input = window.prompt('Price you actually paid (R). Leave blank to clear:', cur != null ? String(cur) : '');
@@ -707,6 +747,8 @@ function Checklist({ code, sub, onBack }: { code: string; sub?: 'pikachu' | null
     });
 
     flip(); // optimistic -- the checkbox responds instantly
+    // Catching starts at 1 and un-catching clears the count (the server does the same).
+    setQtys(prev => { const n = { ...prev }; delete n[key]; return n; });
     // Track the starting value: set when ticking, dropped when un-ticking.
     setMeta(prev => {
       const next = { ...prev };
@@ -736,6 +778,7 @@ function Checklist({ code, sub, onBack }: { code: string; sub?: 'pikachu' | null
     // full set's 161 cards by accident the way it could when the two shared
     // one identity.
     setChecks({});
+    setQtys({});
     saveChecks(storageCode, {});
     authFetch('/api/checklists/clear-set/', {
       method: 'POST',
@@ -874,6 +917,7 @@ function Checklist({ code, sub, onBack }: { code: string; sub?: 'pikachu' | null
       });
       return next;
     });
+    setQtys(prev => { const next = { ...prev }; changed.forEach(key => { delete next[key]; }); return next; });
     changed.forEach(key => {
       authFetch('/api/checklists/toggle/', {
         method: 'POST',
@@ -1409,7 +1453,7 @@ function Checklist({ code, sub, onBack }: { code: string; sub?: 'pikachu' | null
                 <div style={{ position: 'relative', width: '100%' }}>
                   {imgUrl ? (
                     <img src={imgUrl} alt={card.name} loading="lazy"
-                      onClick={() => toggle(baseKey, zarOf(baseVariant))}
+                      onClick={() => setZoomNum(card.num)}
                       onError={(e) => {
                         const img = e.currentTarget;
                         const retries = parseInt(img.dataset.retries || '0', 10);
@@ -1420,9 +1464,9 @@ function Checklist({ code, sub, onBack }: { code: string; sub?: 'pikachu' | null
                       }}
                       style={{ width: '100%', borderRadius: '8px', opacity: allOwned ? 0.35 : 1,
                         border: allOwned ? `2px solid ${eraColor}` : '2px solid transparent',
-                        transition: 'opacity 0.2s', display: 'block', cursor: 'pointer' }} />
+                        transition: 'opacity 0.2s', display: 'block', cursor: 'zoom-in' }} />
                   ) : (
-                    <div onClick={() => toggle(baseKey, zarOf(baseVariant))}
+                    <div onClick={() => setZoomNum(card.num)}
                       style={{ width: '100%', paddingBottom: '140%', background: '#1e1e2a', borderRadius: '8px',
                       border: '1px solid #2a2a3a', position: 'relative', cursor: 'pointer' }}>
                       <span style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
@@ -1487,7 +1531,7 @@ function Checklist({ code, sub, onBack }: { code: string; sub?: 'pikachu' | null
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.1 }}>
                             <span style={{ fontSize: '8px', fontWeight: 800, color: owned ? '#eafff1' : col }}>{owned ? '✓' : displayCode}</span>
                             <span style={{ fontSize: '6px', color: owned ? '#c8f7d8' : '#888' }}>
-                              {owned ? 'Caught' : (canBuy ? 'Buy' : (zarOf(v) > 0 ? 'R' + zarOf(v).toFixed(0) : 'TBC'))}
+                              {owned ? ((qtys[key] || 1) > 1 ? `Caught ×${qtys[key]}` : 'Caught') : (canBuy ? 'Buy' : (zarOf(v) > 0 ? 'R' + zarOf(v).toFixed(0) : 'TBC'))}
                             </span>
                           </div>
                           {canBuy && (
@@ -1537,6 +1581,13 @@ function Checklist({ code, sub, onBack }: { code: string; sub?: 'pikachu' | null
                           const delta = base != null && zarOf(v) > 0 ? zarOf(v) - base : null;
                           return (
                             <>
+                              <span title="How many you own of this print" style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+                                <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setQty(key, (qtys[key] || 1) - 1, zarOf(v)); }}
+                                  aria-label="Remove one" style={{ width: 16, height: 16, lineHeight: 1, fontSize: '11px', fontWeight: 800, color: '#fff', background: '#12121a', border: '1px solid #2a2a3a', borderRadius: '4px', padding: 0, cursor: 'pointer' }}>−</button>
+                                <span style={{ minWidth: 14, textAlign: 'center', fontWeight: 700, color: '#22c55e' }}>{qtys[key] || 1}</span>
+                                <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setQty(key, (qtys[key] || 1) + 1, zarOf(v)); }}
+                                  aria-label="Add one" style={{ width: 16, height: 16, lineHeight: 1, fontSize: '11px', fontWeight: 800, color: '#fff', background: '#12121a', border: '1px solid #2a2a3a', borderRadius: '4px', padding: 0, cursor: 'pointer' }}>+</button>
+                              </span>
                               <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPaid(key); }}
                                 title="Tap to enter what you actually paid"
                                 style={{ fontSize: '9px', color: '#9ad', background: 'transparent', border: '1px dashed #345', borderRadius: '4px', padding: '0 4px', cursor: 'pointer' }}>
@@ -1577,6 +1628,36 @@ function Checklist({ code, sub, onBack }: { code: string; sub?: 'pikachu' | null
             );
           })}
         </div>
+        {(() => {
+          const zi = zoomNum === null ? -1 : tierFilteredSorted.findIndex(c => c.num === zoomNum);
+          if (zi < 0) return null;
+          const zc = tierFilteredSorted[zi];
+          const zImg = zc.variants.reduce((found: string, v) => found || cardImages[v.pid] || '', '');
+          const zBadge = patternBadge(zc.name);
+          return (
+            <ChecklistZoomModal
+              name={zc.name}
+              subtitle={`${displayName} · ${zc.num}`}
+              imageUrl={zImg}
+              rows={zc.variants.map(v => {
+                const key = zc.num + '_' + v.vc;
+                return {
+                  key,
+                  label: zBadge ? zBadge.label : (VARIANT_LABEL_FULL[v.vc] || v.vc),
+                  price: zarOf(v),
+                  owned: !!checks[key],
+                  qty: qtys[key] || 1,
+                };
+              })}
+              onToggle={(key) => { const v = zc.variants.find(x => zc.num + '_' + x.vc === key); if (v) toggle(key, zarOf(v)); }}
+              onQty={(key, n) => { const v = zc.variants.find(x => zc.num + '_' + x.vc === key); setQty(key, n, v ? zarOf(v) : 0); }}
+              onClose={() => setZoomNum(null)}
+              onPrev={zi > 0 ? () => setZoomNum(tierFilteredSorted[zi - 1].num) : undefined}
+              onNext={zi < tierFilteredSorted.length - 1 ? () => setZoomNum(tierFilteredSorted[zi + 1].num) : undefined}
+              position={`${zi + 1} / ${tierFilteredSorted.length}`}
+            />
+          );
+        })()}
       </>
       )}
 

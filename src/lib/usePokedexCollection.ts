@@ -30,6 +30,7 @@ function pairKey(productId: number, pokedexNumber: number) {
 
 interface MyCollectionResponse {
     owned_pairs?: [number, number][];
+    owned_quantities?: Record<string, number>;
     caught_pokedex_numbers?: number[];
     species_collected?: number;
     caught_card_images?: Record<string, string>;
@@ -60,6 +61,10 @@ export interface PokedexCollection {
     // Returns false immediately (without calling the API) if the customer
     // isn't logged in, so callers know to redirect to /auth/login instead.
     toggleOwned: (productId: number, pokedexNumber: number) => boolean;
+    // 2026-11-29: how many of this exact print the customer owns for this species (0 = not caught) and a setter
+    // (0 un-catches, 1+ catches). Per print, no gross total. Setter returns false when not logged in.
+    quantityOf: (productId: number, pokedexNumber: number) => number;
+    setQuantity: (productId: number, pokedexNumber: number, qty: number) => boolean;
 }
 
 export function usePokedexCollection(enabled: boolean = true): PokedexCollection {
@@ -67,6 +72,7 @@ export function usePokedexCollection(enabled: boolean = true): PokedexCollection
     const [loggedIn, setLoggedIn] = useState(false);
     const [caughtNumbers, setCaughtNumbers] = useState<Set<number>>(new Set());
     const [ownedPairs, setOwnedPairs] = useState<Set<string>>(new Set());
+    const [quantities, setQuantities] = useState<Record<string, number>>({});
     const [speciesCollected, setSpeciesCollected] = useState(0);
     const [caughtCardImages, setCaughtCardImages] = useState<Record<number, string>>({});
     const [collectionValue, setCollectionValue] = useState(0);
@@ -109,6 +115,7 @@ export function usePokedexCollection(enabled: boolean = true): PokedexCollection
                 .then(data => {
                     if (!data) return;
                     setOwnedPairs(new Set((data.owned_pairs || []).map(([pid, pn]) => pairKey(pid, pn))));
+                    setQuantities(data.owned_quantities || {});
                     setCaughtNumbers(new Set(data.caught_pokedex_numbers || []));
                     setSpeciesCollected(data.species_collected || 0);
                     const images: Record<number, string> = {};
@@ -141,6 +148,8 @@ export function usePokedexCollection(enabled: boolean = true): PokedexCollection
 
         const key = pairKey(productId, pokedexNumber);
         let wasOwned = false;
+        // Catching starts at 1, un-catching clears the count (the server does the same).
+        setQuantities(prev => { const n = { ...prev }; delete n[key]; return n; });
         setOwnedPairs(prev => {
             wasOwned = prev.has(key);
             const next = new Set(prev);
@@ -166,8 +175,36 @@ export function usePokedexCollection(enabled: boolean = true): PokedexCollection
         return true;
     }, []);
 
+    const quantityOf = useCallback((productId: number, pokedexNumber: number): number => {
+        const key = pairKey(productId, pokedexNumber);
+        if (!ownedPairs.has(key)) return 0;
+        return quantities[key] || 1;
+    }, [ownedPairs, quantities]);
+
+    const setQuantity = useCallback((productId: number, pokedexNumber: number, qty: number): boolean => {
+        const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
+        if (!token) return false;
+        const key = pairKey(productId, pokedexNumber);
+        const n = Math.max(0, Math.min(999, Math.floor(qty)));
+        const prevOwned = ownedPairs.has(key);
+        const prevQty = quantities[key] || (prevOwned ? 1 : 0);
+        const apply = (c: number) => {
+            setOwnedPairs(prev => { const next = new Set(prev); if (c > 0) next.add(key); else next.delete(key); return next; });
+            setQuantities(prev => { const next = { ...prev }; if (c > 0) next[key] = c; else delete next[key]; return next; });
+        };
+        apply(n);
+        authFetch("/api/pokedex/quantity/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ product_id: productId, pokedex_number: pokedexNumber, quantity: n }),
+        })
+            .then(res => (res.ok ? res.json() : Promise.reject()))
+            .catch(() => apply(prevQty));   // couldn't save: back to what's on the account
+        return true;
+    }, [ownedPairs, quantities]);
+
     return {
         loading, loggedIn, caughtNumbers, speciesCollected, caughtCardImages,
-        collectionValue, topValued, recentlyAdded, isOwned, toggleOwned,
+        collectionValue, topValued, recentlyAdded, isOwned, toggleOwned, quantityOf, setQuantity,
     };
 }
