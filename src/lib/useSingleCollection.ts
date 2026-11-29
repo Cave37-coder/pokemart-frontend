@@ -41,6 +41,10 @@ export interface SingleCollection {
     // (without calling the API) if the customer isn't logged in, so callers
     // know to redirect to /auth/login instead.
     toggleOwned: (productId: number) => boolean;
+    // 2026-11-29: how many of this print the customer owns (0 = not caught), and a setter. Setting 0 un-catches,
+    // 1+ catches. Returns false (no API call) when not logged in. Counts are per card variant, no gross total.
+    quantityOf: (productId: number) => number;
+    setQuantity: (productId: number, qty: number) => boolean;
 }
 
 export function useSingleCollection(speciesId: number): SingleCollection {
@@ -48,6 +52,7 @@ export function useSingleCollection(speciesId: number): SingleCollection {
     const [ready, setReady] = useState(isChecklistCacheReady());
     const [loggedIn, setLoggedIn] = useState(false);
     const [checks, setChecks] = useState<Record<string, boolean>>({});
+    const [quantities, setQuantities] = useState<Record<string, number>>({});
 
     useEffect(() => {
         const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
@@ -57,7 +62,46 @@ export function useSingleCollection(speciesId: number): SingleCollection {
             setChecks(loadChecks(code));
             setReady(true);
         });
+        authFetch(`/api/checklists/quantities/?card_set=${encodeURIComponent(code)}`)
+            .then(r => r.json())
+            .then(d => { if (d && typeof d === "object" && !d.error) setQuantities(d); })
+            .catch(() => {});
     }, [code]);
+
+    const quantityOf = useCallback((productId: number): number => {
+        const key = String(productId);
+        if (!checks[key]) return 0;
+        return quantities[key] || 1;
+    }, [checks, quantities]);
+
+    const setQuantity = useCallback((productId: number, qty: number): boolean => {
+        const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
+        if (!token) return false;
+        const key = String(productId);
+        const n = Math.max(0, Math.min(999, Math.floor(qty)));
+        const prevChecked = !!checks[key];
+        const prevQty = quantities[key] || (prevChecked ? 1 : 0);
+        const apply = (count: number) => {
+            setChecks(prev => {
+                const next = { ...prev };
+                if (count > 0) next[key] = true; else delete next[key];
+                saveChecks(code, next);
+                return next;
+            });
+            setQuantities(prev => {
+                const next = { ...prev };
+                if (count > 0) next[key] = count; else delete next[key];
+                return next;
+            });
+        };
+        apply(n);
+        authFetch("/api/checklists/quantity/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ card_set: code, card_key: key, quantity: n }),
+        }).catch(() => apply(prevQty));   // couldn't save: go back to what's on the account
+        return true;
+    }, [code, checks, quantities]);
 
     const isOwned = useCallback((productId: number): boolean => {
         return !!checks[String(productId)];
@@ -69,6 +113,8 @@ export function useSingleCollection(speciesId: number): SingleCollection {
 
         const key = String(productId);
         let wasOwned = false;
+        // Catching starts at 1 and un-catching clears the count (server does the same), so no stale number survives.
+        setQuantities(prev => { const n = { ...prev }; delete n[key]; return n; });
         setChecks(prev => {
             wasOwned = !!prev[key];
             const next = { ...prev };
@@ -94,5 +140,5 @@ export function useSingleCollection(speciesId: number): SingleCollection {
         return true;
     }, [code]);
 
-    return { loading: !ready, loggedIn, isOwned, toggleOwned };
+    return { loading: !ready, loggedIn, isOwned, toggleOwned, quantityOf, setQuantity };
 }

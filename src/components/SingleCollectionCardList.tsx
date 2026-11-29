@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Card } from "@/lib/api";
 import CardTile, { getVariantKey, VariantKey, PokeballIcon } from "@/components/CardTile";
+import CardZoomModal from "@/components/CardZoomModal";
 import { useSingleCollection } from "@/lib/useSingleCollection";
 import { formatPrice } from "@/lib/price";
 import { getPrinting } from "@/lib/printing";
@@ -51,12 +52,19 @@ export default function SingleCollectionCardList({ cards, speciesId }: { cards: 
     const [viewMode, setViewMode] = useState<ViewMode>("grid");
     const [binderPage, setBinderPage] = useState(0);
     const router = useRouter();
-    const { loading, loggedIn, isOwned, toggleOwned } = useSingleCollection(speciesId);
+    const { loading, loggedIn, isOwned, toggleOwned, quantityOf, setQuantity } = useSingleCollection(speciesId);
+    // Index (into `cards`) of the card shown in the big pop-up, or null when it's closed.
+    const [zoomIdx, setZoomIdx] = useState<number | null>(null);
 
     const handleToggle = (productId: number) => {
         if (!loggedIn) { router.push("/auth/login"); return; }
         toggleOwned(productId);
     };
+    const handleQuantity = (productId: number, n: number) => {
+        if (!loggedIn) { router.push("/auth/login"); return; }
+        setQuantity(productId, n);
+    };
+    const zoomCard = zoomIdx !== null ? cards[zoomIdx] : null;
 
     const ownedCount = cards.filter(c => isOwned(c.id)).length;
     const totalCount = cards.length;
@@ -118,7 +126,7 @@ export default function SingleCollectionCardList({ cards, speciesId }: { cards: 
 
             {viewMode === "grid" && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(155px, 1fr))", gap: "10px" }}>
-                    {cards.map(card => (
+                    {cards.map((card, i) => (
                         <CardTile
                             key={card.pb_id || card.id}
                             card={card}
@@ -126,6 +134,9 @@ export default function SingleCollectionCardList({ cards, speciesId }: { cards: 
                             showPokedexToggle
                             isOwned={isOwned(card.id)}
                             onToggleOwned={() => handleToggle(card.id)}
+                            quantity={quantityOf(card.id)}
+                            onQuantityChange={(n) => handleQuantity(card.id, n)}
+                            onZoom={() => setZoomIdx(i)}
                         />
                     ))}
                 </div>
@@ -133,10 +144,10 @@ export default function SingleCollectionCardList({ cards, speciesId }: { cards: 
 
             {viewMode === "table" && (
                 <div style={{ background: "#1a1a24", border: "1px solid #2a2a3a", borderRadius: "8px", overflow: "hidden" }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "30px 70px 1fr 90px 150px 90px 90px", gap: "8px", padding: "10px 14px", fontSize: "11px", color: "#555", textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: "1px solid #2a2a3a" }}>
-                        <div></div><div>Set</div><div>Name</div><div>Number</div><div>Variant</div><div>Rarity</div><div>Price</div>
+                    <div style={{ display: "grid", gridTemplateColumns: "30px 70px 1fr 90px 150px 90px 90px 70px", gap: "8px", padding: "10px 14px", fontSize: "11px", color: "#555", textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: "1px solid #2a2a3a" }}>
+                        <div></div><div>Set</div><div>Name</div><div>Number</div><div>Variant</div><div>Rarity</div><div>Price</div><div>Owned</div>
                     </div>
-                    {cards.map(card => {
+                    {cards.map((card, ci) => {
                         const vk = getVariantKey(card) as VariantKey;
                         const hasStock = card.stock > 0;
                         const owned = isOwned(card.id);
@@ -144,8 +155,9 @@ export default function SingleCollectionCardList({ cards, speciesId }: { cards: 
                             <Link
                                 key={card.pb_id || card.id}
                                 href={`/cards/${card.id}`}
+                                onClick={(e) => { e.preventDefault(); setZoomIdx(ci); }}
                                 style={{
-                                    display: "grid", gridTemplateColumns: "30px 70px 1fr 90px 150px 90px 90px", gap: "8px",
+                                    display: "grid", gridTemplateColumns: "30px 70px 1fr 90px 150px 90px 90px 70px", gap: "8px",
                                     padding: "9px 14px", fontSize: "13px", color: hasStock ? "#ddd" : "#666",
                                     textDecoration: "none", borderBottom: "1px solid #12121a", alignItems: "center",
                                 }}
@@ -171,6 +183,7 @@ export default function SingleCollectionCardList({ cards, speciesId }: { cards: 
                                 <div style={{ fontSize: "11px" }}>{getPrinting(card) ? `${getPrinting(card)!.label}${/holo/i.test(card.rarity || "") ? " Holo" : ""}` : (VARIANT_LABEL[vk] || vk)}</div>
                                 <div style={{ fontSize: "11px", color: "#a0a0b0" }}>{card.rarity?.replace(/_/g, " ")}</div>
                                 <div style={{ fontWeight: 700, color: "#ff6b35" }}>{formatPrice(card.price)}</div>
+                                <div style={{ fontWeight: 700, color: owned ? "#22c55e" : "#555" }}>{owned ? `× ${quantityOf(card.id)}` : "—"}</div>
                             </Link>
                         );
                     })}
@@ -183,7 +196,7 @@ export default function SingleCollectionCardList({ cards, speciesId }: { cards: 
                         display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "14px",
                         background: "#12121a", border: "1px solid #2a2a3a", borderRadius: "10px", padding: "20px",
                     }}>
-                        {binderSlice.map(card => (
+                        {binderSlice.map((card, bi) => (
                             <CardTile
                                 key={card.pb_id || card.id}
                                 card={card}
@@ -191,6 +204,9 @@ export default function SingleCollectionCardList({ cards, speciesId }: { cards: 
                                 showPokedexToggle
                                 isOwned={isOwned(card.id)}
                                 onToggleOwned={() => handleToggle(card.id)}
+                                quantity={quantityOf(card.id)}
+                                onQuantityChange={(n) => handleQuantity(card.id, n)}
+                                onZoom={() => setZoomIdx(binderPage * BINDER_PAGE_SIZE + bi)}
                             />
                         ))}
                         {Array.from({ length: Math.max(0, BINDER_PAGE_SIZE - binderSlice.length) }).map((_, i) => (
@@ -213,6 +229,20 @@ export default function SingleCollectionCardList({ cards, speciesId }: { cards: 
                         </div>
                     )}
                 </div>
+            )}
+
+            {zoomCard && zoomIdx !== null && (
+                <CardZoomModal
+                    card={zoomCard}
+                    onClose={() => setZoomIdx(null)}
+                    onPrev={zoomIdx > 0 ? () => setZoomIdx(zoomIdx - 1) : undefined}
+                    onNext={zoomIdx < cards.length - 1 ? () => setZoomIdx(zoomIdx + 1) : undefined}
+                    position={`${zoomIdx + 1} / ${cards.length}`}
+                    isOwned={isOwned(zoomCard.id)}
+                    quantity={quantityOf(zoomCard.id)}
+                    onToggleOwned={() => handleToggle(zoomCard.id)}
+                    onQuantityChange={(n) => handleQuantity(zoomCard.id, n)}
+                />
             )}
         </div>
     );

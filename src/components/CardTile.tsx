@@ -177,6 +177,25 @@ export function PrizePackOverlay({ series, vk }: { series: string; vk: VariantKe
     );
 }
 
+// "Owned: - 2 +" counter for Single Collections (one count per card variant). Going below 1 un-catches the card.
+export function QuantityStepper({ quantity, onChange, large = false }: { quantity: number; onChange: (n: number) => void; large?: boolean }) {
+    const btn = {
+        width: large ? 34 : 26, height: large ? 34 : 26, borderRadius: 6, border: "1px solid #2a2a3a", background: "#12121a",
+        color: "#fff", fontSize: large ? 18 : 15, fontWeight: 700, cursor: "pointer", lineHeight: 1, padding: 0,
+    } as const;
+    return (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 6 }}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+            <span style={{ fontSize: large ? 13 : 10, color: "#a0a0b0", fontWeight: 600 }}>Owned</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <button type="button" aria-label="Remove one" style={btn} onClick={() => onChange(quantity - 1)}>−</button>
+                <span style={{ minWidth: 22, textAlign: "center", color: "#22c55e", fontWeight: 700, fontSize: large ? 16 : 13 }}>{quantity}</span>
+                <button type="button" aria-label="Add one" style={btn} onClick={() => onChange(quantity + 1)}>+</button>
+            </div>
+        </div>
+    );
+}
+
 // The actual card tile -- image + variant overlay + name/number/price + Add
 // to Pile. `isPlayed` controls the yellow-tint "played condition sibling"
 // treatment used on /cards (a second, lower-condition copy of the same
@@ -189,9 +208,13 @@ export function PrizePackOverlay({ series, vk }: { series: string; vk: VariantKe
 // Left undefined/false, /cards renders exactly as before.
 export default function CardTile({
     card, isPlayed = false, showPokedexToggle = false, isOwned = false, onToggleOwned, forceColor = false,
+    quantity, onQuantityChange, onZoom,
 }: {
     card: any; isPlayed?: boolean;
     showPokedexToggle?: boolean; isOwned?: boolean; onToggleOwned?: () => void;
+    // 2026-11-29 (Single Collections): how many of THIS print the customer owns, with a - / + stepper under the card
+    // (going to 0 un-catches it), and onZoom = open the big-card pop-up instead of navigating to the card page.
+    quantity?: number; onQuantityChange?: (n: number) => void; onZoom?: () => void;
     // Michael, 2026-08-02: "all image to be colour on selection page and on
     // the landing page" -- Pokedex collection views (owned-card checkbox
     // list, Top Valued/Recently Added strips) show cards you already own,
@@ -246,8 +269,9 @@ export default function CardTile({
                     pointerEvents: "none", zIndex: 1, borderRadius: "8px"
                 }} />
             )}
-            <Link href={`/cards/${card.id}`} style={{ textDecoration: "none" }}>
-                <div style={{ position: "relative", width: "100%", aspectRatio: "3/4" }}>
+            <Link href={`/cards/${card.id}`} style={{ textDecoration: "none" }}
+                onClick={onZoom ? (e) => { e.preventDefault(); onZoom(); } : undefined}>
+                <div style={{ position: "relative", width: "100%", aspectRatio: "3/4", cursor: onZoom ? "zoom-in" : undefined }}>
                     {card.image_url ? (
                         <img src={card.image_url} alt={card.name}
                             style={{
@@ -301,6 +325,9 @@ export default function CardTile({
                 </div>
             </Link>
             <div style={{ padding: "0 10px 10px" }}>
+                {showPokedexToggle && isOwned && onQuantityChange && (
+                    <QuantityStepper quantity={quantity ?? 1} onChange={onQuantityChange} />
+                )}
                 <AddToPileButton productId={card.id} hasStock={hasStock} priceTbc={isPriceTbc(card.price)} size="sm" />
             </div>
         </div>
