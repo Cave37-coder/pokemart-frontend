@@ -538,13 +538,15 @@ body{-webkit-print-color-adjust:exact;print-color-adjust:exact} tfoot td{font-we
   return "";
 }
 
-function OrdersTab() {
+// fixedStatus (2026-12-01): the "Collection Orders" tab reuses this table locked to Ready for Collection.
+function OrdersTab({ fixedStatus = "" }: { fixedStatus?: string }) {
   const [printing, setPrinting] = useState(false);
   const [printMsg, setPrintMsg] = useState("");
   const [data, setData] = useState<Paginated<AdminOrder> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
+  const [statusState, setStatus] = useState("");
+  const status = fixedStatus || statusState;
   const [paid, setPaid] = useState("");
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -597,11 +599,17 @@ function OrdersTab() {
   return (
     <div>
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
-        <select style={inp} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="">Open orders (default)</option>
-          <option value="__all__" disabled>── or filter by status ──</option>
-          {STATUS_CHOICES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
+        {fixedStatus ? (
+          <span style={{ color: "#00acc1", fontSize: 12, fontWeight: 700 }}>
+            Orders Ready for Collection — a reminder email goes to these customers every Wednesday.
+          </span>
+        ) : (
+          <select style={inp} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+            <option value="">Open orders (default, excl. Ready for Collection)</option>
+            <option value="__all__" disabled>── or filter by status ──</option>
+            {STATUS_CHOICES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        )}
         <select style={inp} value={paid} onChange={(e) => { setPaid(e.target.value); setPage(1); }}>
           <option value="">Any payment status</option>
           <option value="yes">Paid</option>
@@ -615,7 +623,7 @@ function OrdersTab() {
           <input type="checkbox" checked={sortDue} onChange={(e) => { setSortDue(e.target.checked); setPage(1); }} />
           Sort by collection day
         </label>
-        {(status || paid || search) && (
+        {((!fixedStatus && status) || paid || search) && (
           <button style={btn} onClick={() => { setStatus(""); setPaid(""); setSearch(""); setSearchInput(""); setPage(1); }}>Clear filters</button>
         )}
         <button style={{ ...btn, marginLeft: "auto" }} disabled={printing}
@@ -905,7 +913,7 @@ function InvoicesTab() {
 // ─────────────────────────────────────────────────────────────────────────
 
 export default function StaffOrdersPage() {
-  const [tab, setTab] = useState<"orders" | "invoices" | "buying">("orders");
+  const [tab, setTab] = useState<"orders" | "collection" | "invoices" | "buying">("orders");
   const [isStaff, setIsStaff] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -945,19 +953,19 @@ export default function StaffOrdersPage() {
         </div>
 
         <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
-          {(["orders", "invoices", "buying"] as const).map((t) => (
+          {(["orders", "collection", "invoices", "buying"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} style={{
               background: tab === t ? "#ff6b35" : "transparent",
               border: `1px solid ${tab === t ? "#ff6b35" : "#2a2a3a"}`,
               color: tab === t ? "#fff" : "#a0a0b0",
               padding: "9px 18px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer",
             }}>
-              {t === "orders" ? "📦 Orders" : t === "invoices" ? "🧾 Manual Invoices" : "🛒 Buying Invoices"}
+              {t === "orders" ? "📦 Orders" : t === "collection" ? "📬 Collection Orders" : t === "invoices" ? "🧾 Manual Invoices" : "🛒 Buying Invoices"}
             </button>
           ))}
         </div>
 
-        {tab === "orders" ? <OrdersTab /> : tab === "invoices" ? <InvoicesTab /> : <BuyingTab />}
+        {tab === "orders" ? <OrdersTab key="orders" /> : tab === "collection" ? <OrdersTab key="collection" fixedStatus="ready" /> : tab === "invoices" ? <InvoicesTab /> : <BuyingTab />}
       </div>
     </div>
   );
