@@ -15,8 +15,10 @@ interface TDItem {
 }
 interface SearchRow {
   id: number; name: string; set_name: string; set_code: string; card_number: string; variant: string;
-  price: number; stock: number; image_url: string; condition: string;
+  price: number; stock: number; image_url: string; condition: string; type?: string;
 }
+type Kind = "cards" | "accessories" | "sealed";
+interface Facets { sets?: string[]; types?: string[]; categories?: [string, string][] }
 interface SetOpt { code: string; name: string; release_date: string; era_code: string }
 interface Meta { total: number; page: number; pages: number }
 
@@ -69,6 +71,12 @@ export default function TradeDayTab() {
   const [sets, setSets] = useState<SetOpt[]>([]);
   const [setCode, setSetCode] = useState("");
   const [variant, setVariant] = useState("");
+  const [kind, setKind] = useState<Kind>("cards");
+  const [inStock, setInStock] = useState(true);          // In Stock (default) / Show All
+  const [sealedSet, setSealedSet] = useState("");
+  const [sealedType, setSealedType] = useState("");
+  const [category, setCategory] = useState("");
+  const [facets, setFacets] = useState<Facets>({});
   const [page, setPage] = useState(1);
   const [meta, setMeta] = useState<Meta>({ total: 0, page: 1, pages: 1 });
   const [results, setResults] = useState<SearchRow[]>([]);
@@ -82,28 +90,33 @@ export default function TradeDayTab() {
 
   // Same behaviour as the Manual Invoice POS: any change of set / variant / term re-searches (term debounced);
   // no set chosen needs 2+ characters; 60 per page.
-  useEffect(() => { setPage(1); }, [setCode, variant, term]);
+  useEffect(() => { setPage(1); }, [kind, inStock, setCode, variant, term, sealedSet, sealedType, category]);
   useEffect(() => {
     const q = term.trim();
-    if (!setCode && q.length < 2) { setResults([]); setMeta({ total: 0, page: 1, pages: 1 }); return; }
+    // cards: pick a set or type 2+ characters; sealed / accessories list straight away
+    if (kind === "cards" && !setCode && q.length < 2) { setResults([]); setMeta({ total: 0, page: 1, pages: 1 }); return; }
     const t = setTimeout(async () => {
       setSearching(true);
       try {
-        const qs = new URLSearchParams();
+        const qs = new URLSearchParams({ kind, in_stock: inStock ? "1" : "0" });
         if (q) qs.set("term", q);
-        if (setCode) qs.set("set_code", setCode);
-        if (variant) qs.set("variant", variant);
+        if (kind === "cards") { if (setCode) qs.set("set_code", setCode); if (variant) qs.set("variant", variant); }
+        if (kind === "sealed") { if (sealedSet) qs.set("sealed_set", sealedSet); if (sealedType) qs.set("sealed_type", sealedType); }
+        if (kind === "accessories" && category) qs.set("category", category);
         if (page > 1) qs.set("page", String(page));
         const res = await authFetch(`/api/orders/admin/card-search/?${qs}`);
         if (!res.ok) throw new Error();
         const d = await res.json();
         setResults(d.results || []); setMeta({ total: d.total || 0, page: d.page || 1, pages: d.pages || 1 });
+        if (kind !== "cards") setFacets(d.facets || {});
       } catch (e) {
         setError(e instanceof SessionExpiredError ? "Session expired — please log in again." : "Search failed — check your connection.");
       } finally { setSearching(false); }
     }, 300);
     return () => clearTimeout(t);
-  }, [setCode, variant, term, page]);
+  }, [kind, inStock, setCode, variant, term, page, sealedSet, sealedType, category]);
+
+  const switchKind = (k: Kind) => { setKind(k); setTerm(""); setResults([]); setSetCode(""); setVariant(""); setSealedSet(""); setSealedType(""); setCategory(""); };
 
   const load = useCallback(async () => {
     try {
@@ -176,33 +189,72 @@ export default function TradeDayTab() {
 
       {/* add cards */}
       <div style={card}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-          <select style={{ ...inp, flex: 1.6, minWidth: 200 }} value={setCode} onChange={(e) => setSetCode(e.target.value)}>
-            <option value="">All sets (free search)</option>
-            {groupSets(sets).map((g) => (
-              <optgroup key={g.era} label={g.label}>
-                {g.sets.map((s) => (
-                  <option key={s.code} value={s.code}>{s.name} [{s.code}]{s.release_date ? ` — ${fmtRelease(s.release_date)}` : ""}</option>
-                ))}
-              </optgroup>
+        {/* 1. Pokémon Cards  2. Accessories  3. Sealed   +   In Stock / Show All */}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+          {([["cards", "🃏 Pokémon Cards"], ["accessories", "🛡 Accessories"], ["sealed", "📦 Sealed"]] as [Kind, string][]).map(([k, l]) => (
+            <button key={k} onClick={() => switchKind(k)} style={{
+              ...btn, padding: "8px 14px", fontSize: 13, fontWeight: 700,
+              background: kind === k ? "#ff6b35" : "#1c1c2b", color: kind === k ? "#fff" : "#a0a0b0", borderColor: kind === k ? "#ff6b35" : "#2a2a3a",
+            }}>{l}</button>
+          ))}
+          <div style={{ marginLeft: "auto", display: "flex", border: "1px solid #2a2a3a", borderRadius: 6, overflow: "hidden" }}>
+            {([[true, "✓ In Stock"], [false, "Show All"]] as [boolean, string][]).map(([v, l]) => (
+              <button key={l} onClick={() => setInStock(v)} style={{
+                ...btn, border: "none", borderRadius: 0, padding: "8px 14px", fontWeight: 700,
+                background: inStock === v ? "#2fbf71" : "#1c1c2b", color: inStock === v ? "#0d0d12" : "#a0a0b0",
+              }}>{l}</button>
             ))}
-          </select>
-          <select style={{ ...inp, flex: 1, minWidth: 140 }} value={variant} onChange={(e) => setVariant(e.target.value)}>
-            <option value="">All variants</option>
-            {VARIANTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+          {kind === "cards" && (<>
+            <select style={{ ...inp, flex: 1.6, minWidth: 200 }} value={setCode} onChange={(e) => setSetCode(e.target.value)}>
+              <option value="">All sets (free search)</option>
+              {groupSets(sets).map((g) => (
+                <optgroup key={g.era} label={g.label}>
+                  {g.sets.map((s) => (
+                    <option key={s.code} value={s.code}>{s.name} [{s.code}]{s.release_date ? ` — ${fmtRelease(s.release_date)}` : ""}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <select style={{ ...inp, flex: 1, minWidth: 140 }} value={variant} onChange={(e) => setVariant(e.target.value)}>
+              <option value="">All variants</option>
+              {VARIANTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </>)}
+          {kind === "sealed" && (<>
+            <select style={{ ...inp, flex: 1.6, minWidth: 200 }} value={sealedSet} onChange={(e) => setSealedSet(e.target.value)}>
+              <option value="">All sets</option>
+              {(facets.sets || []).map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <select style={{ ...inp, flex: 1, minWidth: 140 }} value={sealedType} onChange={(e) => setSealedType(e.target.value)}>
+              <option value="">All product types</option>
+              {(facets.types || []).map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </>)}
+          {kind === "accessories" && (
+            <select style={{ ...inp, flex: 1, minWidth: 200 }} value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">All categories</option>
+              {(facets.categories || []).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          )}
         </div>
         <input style={{ ...inp, width: "100%", marginBottom: 8 }} value={term}
-          placeholder="Search cards by name or set... (2+ characters), or pick a set above to browse it"
+          placeholder={kind === "cards" ? "Search cards by name or set... (2+ characters), or pick a set above to browse it"
+            : kind === "sealed" ? "Search sealed products (e.g. Elite Trainer Box, Surging Sparks)…" : "Search accessories (e.g. sleeves, binder)…"}
           onChange={(e) => setTerm(e.target.value)} />
         <div style={{ fontSize: 11, color: "#888", marginBottom: 8, minHeight: 16 }}>
           {searching ? "Searching…" : results.length
-            ? `${meta.total} result${meta.total === 1 ? "" : "s"}${meta.pages > 1 ? ` (showing ${results.length} on this page)` : ""}`
-            : (setCode || term.trim().length >= 2) ? "No matches." : "Start typing to search, or choose a set to browse it."}
+            ? `${meta.total} result${meta.total === 1 ? "" : "s"}${meta.pages > 1 ? ` (showing ${results.length} on this page)` : ""}${inStock ? " in stock" : ""}`
+            : (kind !== "cards" || setCode || term.trim().length >= 2) ? (inStock ? "Nothing in stock matches — try Show All." : "No matches.") : "Start typing to search, or choose a set to browse it."}
         </div>
         <div style={{ maxHeight: 520, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8, alignContent: "start" }}>
           {results.map((r) => {
-            const meta2 = [r.set_name, r.set_code && `[${r.set_code}]`, r.card_number && `#${r.card_number}`, r.variant && `(${r.variant})`].filter(Boolean).join(" ");
+            const meta2 = kind === "cards"
+              ? [r.set_name, r.set_code && `[${r.set_code}]`, r.card_number && `#${r.card_number}`, r.variant && `(${r.variant})`].filter(Boolean).join(" ")
+              : [r.set_name, r.type].filter(Boolean).join(" · ");
             return (
               <div key={r.id} style={{ display: "flex", gap: 10, background: "#1a1a24", border: `1px solid ${r.stock > 0 ? "#2fbf71" : "#333"}`, borderRadius: 8, padding: 10 }}>
                 {r.image_url ? <img src={r.image_url} alt="" loading="lazy" style={{ width: 72, height: 100, objectFit: "contain", borderRadius: 4, background: "#12121A", flexShrink: 0 }} />
