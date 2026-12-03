@@ -15,8 +15,35 @@ interface TDItem {
 }
 interface SearchRow {
   id: number; name: string; set_name: string; set_code: string; card_number: string; variant: string;
-  price: number; stock: number; image_url: string;
+  price: number; stock: number; image_url: string; condition: string;
 }
+interface SetOpt { code: string; name: string; release_date: string; era_code: string }
+interface Meta { total: number; page: number; pages: number }
+
+// Same set grouping + variant list as the Manual Invoice POS.
+const ERA_ORDER = ["MEG", "SV", "SWSH", "SM", "XY", "BW", "HGSS", "DP", "EX", "WotCO", "WotCL", "WotCN", "WotC", "OTHER", "PROMO"];
+const ERA_LABELS: Record<string, string> = {
+  MEG: "Mega Evolution", SV: "Scarlet & Violet", SWSH: "Sword & Shield", SM: "Sun & Moon", XY: "XY Era",
+  BW: "Black & White", HGSS: "HG&SS", DP: "D&P / Platinum", EX: "EX Era", WotCO: "e-Card", WotCL: "Legendary",
+  WotCN: "Neo", WotC: "WotC Base", OTHER: "Special / Other", PROMO: "Promos",
+};
+const VARIANTS: [string, string][] = [
+  ["N", "Normal"], ["H", "Holo"], ["RH", "Reverse Holo"], ["CH", "Cosmos Holo"], ["DE", "Deck Exclusive"],
+  ["DEH", "Deck Exclusive Holo"], ["CI", "Cracked Ice Holo"], ["TI", "Tinsel Holo"], ["ST", "30th Celebration Stamp"],
+  ["FE", "1st Edition"], ["PB", "Poke Ball"], ["MB", "Master Ball"], ["FB", "Friend Ball"], ["LB", "Love Ball"],
+  ["QB", "Quick Ball"], ["DB", "Dusk Ball"], ["HR-EX", "Illustration Rare"], ["EX", "Double Rare"], ["GX", "GX"],
+  ["V", "V"], ["VMAX", "VMAX"], ["VSTAR", "VSTAR"], ["RR", "Rainbow Rare"], ["RAD", "Radiant"],
+];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const fmtRelease = (d: string) => { const p = (d || "").split("-"); return p.length === 3 ? `${MONTHS[parseInt(p[1], 10) - 1] || ""} ${p[0]}` : d || ""; };
+function groupSets(sets: SetOpt[]) {
+  const sorted = sets.slice().sort((a, b) => (!a.release_date && !b.release_date ? 0 : !a.release_date ? 1 : !b.release_date ? -1 : b.release_date.localeCompare(a.release_date)));
+  const byEra: Record<string, SetOpt[]> = {};
+  sorted.forEach((s) => { (byEra[s.era_code || "OTHER"] = byEra[s.era_code || "OTHER"] || []).push(s); });
+  const order = [...ERA_ORDER.filter((e) => byEra[e]), ...Object.keys(byEra).filter((e) => !ERA_ORDER.includes(e)).sort()];
+  return order.map((e) => ({ era: e, label: ERA_LABELS[e] || e, sets: byEra[e] }));
+}
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://pokemart-api-production.up.railway.app";
 interface Summary { [status: string]: { label: string; cards: number; value: number } }
 
 const COLOR: Record<string, string> = {
@@ -39,10 +66,44 @@ export default function TradeDayTab() {
   const [customer, setCustomer] = useState("");
 
   const [term, setTerm] = useState("");
+  const [sets, setSets] = useState<SetOpt[]>([]);
+  const [setCode, setSetCode] = useState("");
+  const [variant, setVariant] = useState("");
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<Meta>({ total: 0, page: 1, pages: 1 });
   const [results, setResults] = useState<SearchRow[]>([]);
   const [searching, setSearching] = useState(false);
   const [qty, setQty] = useState<Record<number, string>>({});
   const [price, setPrice] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/sets/`).then((r) => r.json()).then((d) => setSets(d.results || [])).catch(() => setSets([]));
+  }, []);
+
+  // Same behaviour as the Manual Invoice POS: any change of set / variant / term re-searches (term debounced);
+  // no set chosen needs 2+ characters; 60 per page.
+  useEffect(() => { setPage(1); }, [setCode, variant, term]);
+  useEffect(() => {
+    const q = term.trim();
+    if (!setCode && q.length < 2) { setResults([]); setMeta({ total: 0, page: 1, pages: 1 }); return; }
+    const t = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const qs = new URLSearchParams();
+        if (q) qs.set("term", q);
+        if (setCode) qs.set("set_code", setCode);
+        if (variant) qs.set("variant", variant);
+        if (page > 1) qs.set("page", String(page));
+        const res = await authFetch(`/api/orders/admin/card-search/?${qs}`);
+        if (!res.ok) throw new Error();
+        const d = await res.json();
+        setResults(d.results || []); setMeta({ total: d.total || 0, page: d.page || 1, pages: d.pages || 1 });
+      } catch (e) {
+        setError(e instanceof SessionExpiredError ? "Session expired — please log in again." : "Search failed — check your connection.");
+      } finally { setSearching(false); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [setCode, variant, term, page]);
 
   const load = useCallback(async () => {
     try {
@@ -54,16 +115,6 @@ export default function TradeDayTab() {
     } finally { setLoading(false); }
   }, [showAll]);
   useEffect(() => { load(); }, [load]);
-
-  const search = async () => {
-    if (term.trim().length < 2) return;
-    setSearching(true);
-    try {
-      const res = await authFetch(`/api/orders/admin/buy-invoices/browse/?term=${encodeURIComponent(term.trim())}`);
-      const d = await res.json();
-      setResults(d.results || []);
-    } catch { setError("Search failed."); } finally { setSearching(false); }
-  };
 
   const add = async (r: SearchRow) => {
     setMsg(""); setError("");
@@ -125,23 +176,64 @@ export default function TradeDayTab() {
 
       {/* add cards */}
       <div style={card}>
-        <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-          <input style={{ ...inp, flex: 1 }} value={term} placeholder="Search a card to take with you (name, set, number)…"
-            onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") search(); }} />
-          <button style={btn} onClick={search} disabled={searching}>{searching ? "Searching…" : "Search"}</button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+          <select style={{ ...inp, flex: 1.6, minWidth: 200 }} value={setCode} onChange={(e) => setSetCode(e.target.value)}>
+            <option value="">All sets (free search)</option>
+            {groupSets(sets).map((g) => (
+              <optgroup key={g.era} label={g.label}>
+                {g.sets.map((s) => (
+                  <option key={s.code} value={s.code}>{s.name} [{s.code}]{s.release_date ? ` — ${fmtRelease(s.release_date)}` : ""}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <select style={{ ...inp, flex: 1, minWidth: 140 }} value={variant} onChange={(e) => setVariant(e.target.value)}>
+            <option value="">All variants</option>
+            {VARIANTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
         </div>
-        {results.map((r) => (
-          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderTop: "1px solid #2a2a3a" }}>
-            {r.image_url ? <img src={r.image_url} alt="" width={36} style={{ borderRadius: 3 }} /> : <div style={{ width: 36 }} />}
-            <div style={{ flex: 1, fontSize: 12, color: "#ddd" }}>
-              {r.name} <span style={{ color: "#888" }}>· {r.set_name} #{r.card_number} {r.variant && `[${r.variant}]`}</span>
-              <div style={{ color: r.stock > 0 ? "#888" : "#EF4444", fontSize: 11 }}>{r.stock} in stock · site price {money(r.price)}</div>
-            </div>
-            <input style={{ ...inp, width: 54 }} type="number" min={1} max={r.stock} placeholder="Qty" value={qty[r.id] || ""} onChange={(e) => setQty({ ...qty, [r.id]: e.target.value })} />
-            <input style={{ ...inp, width: 90 }} type="number" placeholder={`R ${r.price}`} value={price[r.id] || ""} onChange={(e) => setPrice({ ...price, [r.id]: e.target.value })} />
-            <button style={{ ...btn, background: "#ff6b35", color: "#fff", border: "none" }} disabled={r.stock < 1} onClick={() => add(r)}>Add to bag</button>
+        <input style={{ ...inp, width: "100%", marginBottom: 8 }} value={term}
+          placeholder="Search cards by name or set... (2+ characters), or pick a set above to browse it"
+          onChange={(e) => setTerm(e.target.value)} />
+        <div style={{ fontSize: 11, color: "#888", marginBottom: 8, minHeight: 16 }}>
+          {searching ? "Searching…" : results.length
+            ? `${meta.total} result${meta.total === 1 ? "" : "s"}${meta.pages > 1 ? ` (showing ${results.length} on this page)` : ""}`
+            : (setCode || term.trim().length >= 2) ? "No matches." : "Start typing to search, or choose a set to browse it."}
+        </div>
+        <div style={{ maxHeight: 520, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 8, alignContent: "start" }}>
+          {results.map((r) => {
+            const meta2 = [r.set_name, r.set_code && `[${r.set_code}]`, r.card_number && `#${r.card_number}`, r.variant && `(${r.variant})`].filter(Boolean).join(" ");
+            return (
+              <div key={r.id} style={{ display: "flex", gap: 10, background: "#1a1a24", border: `1px solid ${r.stock > 0 ? "#2fbf71" : "#333"}`, borderRadius: 8, padding: 10 }}>
+                {r.image_url ? <img src={r.image_url} alt="" loading="lazy" style={{ width: 72, height: 100, objectFit: "contain", borderRadius: 4, background: "#12121A", flexShrink: 0 }} />
+                  : <div style={{ width: 72, height: 100, borderRadius: 4, background: "#12121A", color: "#555", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>No image</div>}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: "#fff", marginBottom: 4 }}>
+                    {r.name}
+                    {r.condition && r.condition !== "NM" && <span style={{ marginLeft: 6, background: "#b26a00", color: "#fff", borderRadius: 4, padding: "1px 5px", fontSize: 10 }}>{r.condition} (played)</span>}
+                  </div>
+                  <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>{meta2}</div>
+                  <div style={{ fontSize: 11, marginBottom: 6, color: r.stock > 0 ? "#4ade80" : "#EF4444" }}>{r.stock > 0 ? `✓ In stock: ${r.stock}` : "Not in stock"}</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <span style={{ color: "#888", fontSize: 12 }}>R</span>
+                    <input style={{ ...inp, width: 78, padding: 6, color: "#ff6b35", fontWeight: 700 }} type="number" step="0.01"
+                      defaultValue={r.price.toFixed(2)} onChange={(e) => setPrice({ ...price, [r.id]: e.target.value })} />
+                    <input style={{ ...inp, width: 44, padding: 6 }} type="number" min={1} max={r.stock} placeholder="1" title="Quantity"
+                      value={qty[r.id] || ""} onChange={(e) => setQty({ ...qty, [r.id]: e.target.value })} />
+                    <button style={{ ...btn, flex: 1, background: "#ff6b35", color: "#fff", border: "none", fontWeight: 700 }} disabled={r.stock < 1} onClick={() => add(r)}>Add to bag</button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {meta.pages > 1 && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 10, fontSize: 12, color: "#aaa" }}>
+            <button style={btn} disabled={meta.page <= 1} onClick={() => setPage(meta.page - 1)}>« Prev</button>
+            <span>Page {meta.page} of {meta.pages}</span>
+            <button style={btn} disabled={meta.page >= meta.pages} onClick={() => setPage(meta.page + 1)}>Next »</button>
           </div>
-        ))}
+        )}
       </div>
 
       {/* bag */}
