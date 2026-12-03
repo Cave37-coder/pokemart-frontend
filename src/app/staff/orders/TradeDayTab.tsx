@@ -131,15 +131,20 @@ export default function TradeDayTab() {
 
   const add = async (r: SearchRow) => {
     setMsg(""); setError("");
-    const res = await authFetch("/api/orders/admin/trade-day/", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ product_id: r.id, quantity: Number(qty[r.id] || 1), price: price[r.id] || "" }),
-    });
-    const d = await res.json();
-    if (!res.ok) { setError(d.error || "Could not add the card."); return; }
-    setMsg(`${d.code} added to the bag — taken off the site. Print its sticker below.`);
-    setResults((rs) => rs.map((x) => (x.id === r.id ? { ...x, stock: x.stock - d.quantity } : x)));
-    load();
+    try {
+      const res = await authFetch("/api/orders/admin/trade-day/", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: r.id, quantity: Number(qty[r.id] || 1), price: price[r.id] || "" }),
+      });
+      let d: any = {};
+      try { d = await res.json(); } catch { /* server error page */ }
+      if (!res.ok) { setError(d.error || `Could not add the card (server error ${res.status}).`); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      setMsg(`${d.code} added to the bag — taken off the site. Print its sticker below.`);
+      setResults((rs) => rs.map((x) => (x.id === r.id ? { ...x, stock: x.stock - d.quantity } : x)));
+      load();
+    } catch (e) {
+      setError(e instanceof SessionExpiredError ? "Session expired — please log in again." : "Could not add the card — check your connection.");
+    }
   };
 
   const act = async (action: string, ids: number[], extra: Record<string, unknown> = {}) => {
@@ -266,13 +271,13 @@ export default function TradeDayTab() {
                   </div>
                   <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>{meta2}</div>
                   <div style={{ fontSize: 11, marginBottom: 6, color: r.stock > 0 ? "#4ade80" : "#EF4444" }}>{r.stock > 0 ? `✓ In stock: ${r.stock}` : "Not in stock"}</div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                     <span style={{ color: "#888", fontSize: 12 }}>R</span>
                     <input style={{ ...inp, width: 78, padding: 6, color: "#ff6b35", fontWeight: 700 }} type="number" step="0.01"
                       defaultValue={r.price.toFixed(2)} onChange={(e) => setPrice({ ...price, [r.id]: e.target.value })} />
                     <input style={{ ...inp, width: 44, padding: 6 }} type="number" min={1} max={r.stock} placeholder="1" title="Quantity"
                       value={qty[r.id] || ""} onChange={(e) => setQty({ ...qty, [r.id]: e.target.value })} />
-                    <button style={{ ...btn, flex: 1, background: "#ff6b35", color: "#fff", border: "none", fontWeight: 700 }} disabled={r.stock < 1} onClick={() => add(r)}>Add to bag</button>
+                    <button style={{ ...btn, flex: "1 1 100%", whiteSpace: "nowrap", background: "#ff6b35", color: "#fff", border: "none", fontWeight: 700, padding: "8px 10px" }} disabled={r.stock < 1} onClick={() => add(r)}>+ Add to bag</button>
                   </div>
                 </div>
               </div>
