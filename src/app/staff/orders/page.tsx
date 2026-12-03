@@ -5,6 +5,7 @@ import { authFetch, SessionExpiredError } from "@/lib/api";
 import { downloadLabelPng } from "@/lib/downloadLabel";
 import LockerPicker from "@/components/LockerPicker";
 import BuyingTab from "./BuyingTab";
+import TradeDayTab from "./TradeDayTab";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://pokemart-api-production.up.railway.app";
 
@@ -913,7 +914,7 @@ function InvoicesTab() {
 // ─────────────────────────────────────────────────────────────────────────
 
 export default function StaffOrdersPage() {
-  const [tab, setTab] = useState<"orders" | "collection" | "invoices" | "buying">("orders");
+  const [tab, setTab] = useState<"orders" | "collection" | "invoices" | "buying" | "tradeday">("orders");
   const [isStaff, setIsStaff] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -953,19 +954,19 @@ export default function StaffOrdersPage() {
         </div>
 
         <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
-          {(["orders", "collection", "invoices", "buying"] as const).map((t) => (
+          {(["orders", "collection", "invoices", "buying", "tradeday"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} style={{
               background: tab === t ? "#ff6b35" : "transparent",
               border: `1px solid ${tab === t ? "#ff6b35" : "#2a2a3a"}`,
               color: tab === t ? "#fff" : "#a0a0b0",
               padding: "9px 18px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer",
             }}>
-              {t === "orders" ? "📦 Orders" : t === "collection" ? "📬 Collection Orders" : t === "invoices" ? "🧾 Manual Invoices" : "🛒 Buying Invoices"}
+              {t === "orders" ? "📦 Orders" : t === "collection" ? "📬 Collection Orders" : t === "invoices" ? "🧾 Manual Invoices" : t === "buying" ? "🛒 Buying Invoices" : "🎒 Trade Day"}
             </button>
           ))}
         </div>
 
-        {tab === "orders" ? <OrdersTab key="orders" /> : tab === "collection" ? <OrdersTab key="collection" fixedStatus="ready" /> : tab === "invoices" ? <InvoicesTab /> : <BuyingTab />}
+        {tab === "orders" ? <OrdersTab key="orders" /> : tab === "collection" ? <OrdersTab key="collection" fixedStatus="ready" /> : tab === "invoices" ? <InvoicesTab /> : tab === "buying" ? <BuyingTab /> : <TradeDayTab />}
       </div>
     </div>
   );
