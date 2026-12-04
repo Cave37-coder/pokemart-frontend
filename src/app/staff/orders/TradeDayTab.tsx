@@ -300,7 +300,8 @@ export default function TradeDayTab() {
         </label>
         <button style={btn} onClick={() => setSelected(open.map((i) => i.id))}>Select all in bag</button>
         <button style={btn} onClick={() => setSelected([])}>Clear</button>
-        <button style={{ ...btn, marginLeft: "auto" }} onClick={() => stickers(open)} disabled={open.length === 0}>🏷 Print all stickers ({open.length})</button>
+        <a href="/staff/trade-flyer" target="_blank" rel="noreferrer" style={{ ...btn, marginLeft: "auto", textDecoration: "none", display: "inline-block" }}>🖼 Make flyer from the bag</a>
+        <button style={btn} onClick={() => stickers(open)} disabled={open.length === 0}>🏷 Print all stickers ({open.length})</button>
       </div>
 
       {chosenOpen.length > 0 && (
