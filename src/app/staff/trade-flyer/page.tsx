@@ -49,11 +49,12 @@ export default function TradeFlyerPage() {
 
   const n = items.length;
   // Auto columns: the fewest columns (= biggest cards) that still fit every card on ONE A4 page.
-  // Body area ≈ 211 mm tall x 194 mm wide; each cell = card image (63:88) + ~11 mm for name + price.
+  // Sheet is 198 x 284 mm (A4 less a 6 mm margin). Body area ≈ 190 mm tall x 182 mm wide after the header, tagline
+  // and footer; each cell = card image (63:88) + ~11 mm for name + price.
   const fits = (k: number) => {
-    const w = (194 - 4 * (k - 1)) / k;
+    const w = (182 - 4 * (k - 1)) / k;
     const rows = Math.ceil(Math.max(n, 1) / k);
-    return rows * (w * 88 / 63 + 11) + (rows - 1) * 4 <= 211;
+    return rows * (w * 88 / 63 + 11) + (rows - 1) * 4 <= 190;
   };
   let autoCols = 8;
   for (let k = 2; k <= 8; k++) { if (fits(k)) { autoCols = k; break; } }
@@ -66,13 +67,13 @@ export default function TradeFlyerPage() {
   return createPortal(
     <div className="flyer-portal" style={{ position: "fixed", inset: 0, overflow: "auto", zIndex: 100000, background: "#0e0e16", padding: "16px 12px" }}>
       <style>{`
-        @page { size: A4 portrait; margin: 0; }
+        @page { size: A4 portrait; margin: 6mm; }
         @media print {
-          html, body { background: #fff !important; width: 210mm !important; height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+          html, body { background: #fff !important; width: 198mm !important; height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
           body > *:not(.flyer-portal) { display: none !important; }
           .flyer-portal { position: static !important; inset: auto !important; overflow: visible !important; background: #fff !important; padding: 0 !important; height: auto !important; }
           .no-print { display: none !important; }
-          .sheet { box-shadow: none !important; margin: 0 !important; width: 210mm !important; min-height: 296mm !important; }
+          .sheet { box-shadow: none !important; margin: 0 !important; width: 198mm !important; height: 284mm !important; overflow: hidden !important; break-after: avoid; }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
@@ -100,7 +101,7 @@ export default function TradeFlyerPage() {
       </div>
 
       {/* A4 portrait sheet */}
-      <div className="sheet" style={{ width: "210mm", minHeight: "297mm", margin: "0 auto", background: "#fff", boxShadow: "0 4px 30px rgba(0,0,0,.5)", display: "flex", flexDirection: "column", fontFamily: "Arial, Helvetica, sans-serif" }}>
+      <div className="sheet" style={{ width: "198mm", height: "284mm", overflow: "hidden", margin: "0 auto", background: "#fff", boxShadow: "0 4px 30px rgba(0,0,0,.5)", display: "flex", flexDirection: "column", fontFamily: "Arial, Helvetica, sans-serif" }}>
         <div style={{ background: "linear-gradient(135deg,#1a1a2e 0%,#2b2250 100%)", color: "#fff", padding: "9mm 10mm 7mm", display: "flex", alignItems: "center", gap: "8mm", borderBottom: "2.5mm solid #ff6b35" }}>
           <img src="/pokebulk-logo.png" alt="PokeBulk SA" style={{ height: "30mm", width: "30mm", objectFit: "contain" }} />
           <div style={{ flex: 1 }}>
