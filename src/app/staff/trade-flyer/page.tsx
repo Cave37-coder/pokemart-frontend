@@ -48,7 +48,15 @@ export default function TradeFlyerPage() {
   if (!staff) return <div style={{ padding: 40, color: "#aaa" }}>Staff access only.</div>;
 
   const n = items.length;
-  const autoCols = n <= 4 ? 2 : n <= 6 ? 3 : n <= 12 ? 4 : n <= 20 ? 5 : 6;
+  // Auto columns: the fewest columns (= biggest cards) that still fit every card on ONE A4 page.
+  // Body area ≈ 211 mm tall x 194 mm wide; each cell = card image (63:88) + ~11 mm for name + price.
+  const fits = (k: number) => {
+    const w = (194 - 4 * (k - 1)) / k;
+    const rows = Math.ceil(Math.max(n, 1) / k);
+    return rows * (w * 88 / 63 + 11) + (rows - 1) * 4 <= 211;
+  };
+  let autoCols = 8;
+  for (let k = 2; k <= 8; k++) { if (fits(k)) { autoCols = k; break; } }
   const c = cols || autoCols;
   const inp: React.CSSProperties = { background: "#14141f", border: "1px solid #2a2a3a", color: "#fff", padding: "7px 9px", borderRadius: 6, fontSize: 13 };
 
@@ -82,7 +90,7 @@ export default function TradeFlyerPage() {
           <label><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Show names</label>
           <label>Columns{" "}
             <select style={{ ...inp, padding: "4px 6px" }} value={cols} onChange={(e) => setCols(Number(e.target.value))}>
-              <option value={0}>Auto</option>{[2, 3, 4, 5, 6].map((x) => <option key={x} value={x}>{x}</option>)}
+              <option value={0}>Auto (fit one page)</option>{[2, 3, 4, 5, 6, 7, 8].map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
           </label>
           <button onClick={() => window.print()} style={{ marginLeft: "auto", background: "#ff6b35", color: "#fff", border: "none", borderRadius: 6, padding: "9px 18px", fontWeight: 700, cursor: "pointer" }}>
@@ -108,8 +116,8 @@ export default function TradeFlyerPage() {
               {it.image_url
                 ? <img src={it.image_url} alt={it.name} style={{ width: "100%", aspectRatio: "63 / 88", objectFit: "contain", borderRadius: "2mm", boxShadow: "0 1px 5px rgba(0,0,0,.35)" }} />
                 : <div style={{ width: "100%", aspectRatio: "63 / 88", background: "#eee", borderRadius: "2mm", fontSize: "3mm", color: "#999", display: "flex", alignItems: "center", justifyContent: "center" }}>{it.name}</div>}
-              {showNames && <div style={{ fontSize: c >= 5 ? "2.6mm" : "3.2mm", fontWeight: 700, color: "#1a1a2e", marginTop: "1.5mm", lineHeight: 1.15 }}>{it.name}</div>}
-              {showPrices && <div style={{ fontSize: c >= 5 ? "4mm" : "5mm", fontWeight: 900, color: "#ff6b35", marginTop: "0.5mm" }}>{money(it.unit_price)}</div>}
+              {showNames && <div style={{ fontSize: c >= 7 ? "2.2mm" : c >= 5 ? "2.6mm" : "3.2mm", fontWeight: 700, color: "#1a1a2e", marginTop: "1.2mm", lineHeight: 1.15, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.name}</div>}
+              {showPrices && <div style={{ fontSize: c >= 7 ? "3.4mm" : c >= 5 ? "4mm" : "5mm", fontWeight: 900, color: "#ff6b35", marginTop: "0.5mm" }}>{money(it.unit_price)}</div>}
             </div>
           ))}
           {n === 0 && !error && <div style={{ gridColumn: "1 / -1", textAlign: "center", color: "#999", padding: "30mm 0" }}>The bag is empty — add cards on the Trade Day tab first.</div>}
