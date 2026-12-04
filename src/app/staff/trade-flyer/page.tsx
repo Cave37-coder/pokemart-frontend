@@ -23,7 +23,7 @@ export default function TradeFlyerPage() {
   const [sub, setSub] = useState(`Come see me ${nextSaturday()}`);
   const [tag, setTag] = useState("Cards for sale & trade — bring your binder!");
   const [contact, setContact] = useState("WhatsApp 074 488 6919  ·  pokebulk.co.za");
-  const [showPrices, setShowPrices] = useState(true);
+  const [showPrices, setShowPrices] = useState(false);   // off by default (Michael, 2026-12-04)
   const [showNames, setShowNames] = useState(true);
   const [cols, setCols] = useState(0); // 0 = auto
   const [mounted, setMounted] = useState(false);
@@ -54,7 +54,8 @@ export default function TradeFlyerPage() {
   const fits = (k: number) => {
     const w = (182 - 4 * (k - 1)) / k;
     const rows = Math.ceil(Math.max(n, 1) / k);
-    return rows * (w * 88 / 63 + 11) + (rows - 1) * 4 <= 190;
+    const extra = (showNames ? 7 : 0) + (showPrices ? 4 : 0) + 1;   // text under each card
+    return rows * (w * 88 / 63 + extra) + (rows - 1) * 4 <= 190;
   };
   let autoCols = 8;
   for (let k = 2; k <= 8; k++) { if (fits(k)) { autoCols = k; break; } }
