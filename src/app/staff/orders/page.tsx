@@ -953,7 +953,8 @@ export default function StaffOrdersPage() {
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
+        {/* wraps onto extra lines so every tab (incl. Trade Day) is reachable on a phone */}
+        <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
           {(["orders", "collection", "invoices", "buying", "tradeday"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} style={{
               background: tab === t ? "#ff6b35" : "transparent",
