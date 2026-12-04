@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { authFetch, SessionExpiredError } from "@/lib/api";
 
 // Trade Day flyer (Michael, 2026-12-04): built from the cards currently IN THE BAG (Staff > Orders > Trade Day),
@@ -7,7 +8,7 @@ import { authFetch, SessionExpiredError } from "@/lib/api";
 
 interface Item { id: number; code: string; name: string; set_name: string; card_number: string; variant: string; quantity: number; unit_price: number; image_url: string }
 
-const money = (n: number) => `R${n.toLocaleString("en-ZA", { maximumFractionDigits: 2 })}`.replace(/\.00$/, "");
+const money = (n: number) => `R${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const nextSaturday = () => {
   const d = new Date();
   d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));
@@ -25,6 +26,8 @@ export default function TradeFlyerPage() {
   const [showPrices, setShowPrices] = useState(true);
   const [showNames, setShowNames] = useState(true);
   const [cols, setCols] = useState(0); // 0 = auto
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     try {
@@ -49,19 +52,25 @@ export default function TradeFlyerPage() {
   const c = cols || autoCols;
   const inp: React.CSSProperties = { background: "#14141f", border: "1px solid #2a2a3a", color: "#fff", padding: "7px 9px", borderRadius: 6, fontSize: 13 };
 
-  return (
-    <div style={{ background: "#0e0e16", minHeight: "100vh", padding: "16px 12px" }}>
+  if (!mounted) return null;
+  // Rendered straight into <body> (a portal) so that when printing, the site's menu / layout can be hidden
+  // completely and the flyer prints alone on a clean A4 page.
+  return createPortal(
+    <div className="flyer-portal" style={{ position: "fixed", inset: 0, overflow: "auto", zIndex: 100000, background: "#0e0e16", padding: "16px 12px" }}>
       <style>{`
         @page { size: A4 portrait; margin: 0; }
         @media print {
-          body { background: #fff !important; }
+          html, body { background: #fff !important; width: 210mm !important; height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+          body > *:not(.flyer-portal) { display: none !important; }
+          .flyer-portal { position: static !important; inset: auto !important; overflow: visible !important; background: #fff !important; padding: 0 !important; height: auto !important; }
           .no-print { display: none !important; }
-          .sheet { box-shadow: none !important; margin: 0 !important; }
+          .sheet { box-shadow: none !important; margin: 0 !important; width: 210mm !important; min-height: 296mm !important; }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `}</style>
 
       <div className="no-print" style={{ maxWidth: 800, margin: "0 auto 16px", display: "grid", gap: 8 }}>
+        <a href="/staff/orders" style={{ color: "#ff6b35", fontSize: 13, textDecoration: "none" }}>← Back to Staff Orders</a>
         <div style={{ color: "#fff", fontWeight: 700, fontSize: 16 }}>🖼 Trade Day flyer <span style={{ color: "#888", fontWeight: 400, fontSize: 12 }}>— {n} card{n === 1 ? "" : "s"} from the bag</span></div>
         {error && <div style={{ color: "#EF4444", fontSize: 13 }}>{error}</div>}
         <input style={inp} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Headline" />
@@ -111,6 +120,7 @@ export default function TradeFlyerPage() {
           <div style={{ fontSize: "3mm", fontWeight: 400, color: "#aaa", marginTop: "1mm" }}>Prices in Rand · stock limited, first come first served · trades welcome</div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
