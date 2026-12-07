@@ -17,7 +17,7 @@ interface OrderItem {
 }
 interface Order {
   id: number; status: string; status_display: string; total_price: string;
-  shipping_cost: string; discount_percent: string; discount_amount: string;
+  shipping_cost: string; discount_percent: string; discount_amount: string; coupon_code?: string; coupon_amount?: string;
   items: OrderItem[]; tracking: OrderTracking[];
   delivery_method: string; delivery_address_line1: string; delivery_address_line2: string;
   delivery_city: string; delivery_province: string; delivery_postal_code: string;
@@ -399,6 +399,12 @@ export default function OrderDetailPage() {
             <div style={{ display:"flex", justifyContent:"space-between" }}>
               <span style={{ color:"#10B981", fontSize:13 }}>🤝 Community discount ({parseFloat(order.discount_percent || "0").toFixed(0)}%)</span>
               <span style={{ color:"#10B981", fontSize:13, fontWeight:600 }}>-R{parseFloat(order.discount_amount).toFixed(2)}</span>
+            </div>
+          )}
+          {parseFloat(order.coupon_amount || "0") > 0 && (
+            <div style={{ display:"flex", justifyContent:"space-between" }}>
+              <span style={{ color:"#10B981", fontSize:13 }}>🎟 Coupon {order.coupon_code}</span>
+              <span style={{ color:"#10B981", fontSize:13, fontWeight:600 }}>-R{parseFloat(order.coupon_amount || "0").toFixed(2)}</span>
             </div>
           )}
           {order.shipping_cost !== undefined && (

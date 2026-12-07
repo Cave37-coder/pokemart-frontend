@@ -70,6 +70,26 @@ export default function CheckoutPage() {
   // Delivery prices come from the server (parcel size is decided by card count -- see orders/shipping.py).
   const [quote, setQuote] = useState<{ cards: number; size: string; up_to_cards: number; prices: Record<string, string> } | null>(null);
   const [useCredit, setUseCredit] = useState(true);
+  // Coupon (2026-12-07): validated against the server; the server re-checks at checkout.
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<{ code: string; amount: number; beats: boolean; message: string } | null>(null);
+  const [couponMsg, setCouponMsg] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
+  const applyCoupon = async () => {
+    const token = localStorage.getItem("access_token");
+    if (!couponInput.trim() || !token) return;
+    setCouponBusy(true); setCouponMsg("");
+    try {
+      const res = await fetch(`${API_URL}/api/coupons/validate/`, {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ code: couponInput }),
+      });
+      const d = await res.json();
+      if (d.valid) { setCoupon({ code: d.code, amount: parseFloat(d.amount || "0"), beats: !!d.beats_community, message: d.message }); setCouponMsg(d.message); }
+      else { setCoupon(null); setCouponMsg(d.error || "That code is not valid."); }
+    } catch { setCouponMsg("Could not check the code — try again."); }
+    setCouponBusy(false);
+  };
   // Collection day or No Rush (2026-10-30, see CollectionDatePicker).
   const [collection, setCollection] = useState<CollectionChoice>({ date: "", noRush: false });
   const [delivery, setDelivery] = useState({
@@ -123,9 +143,11 @@ export default function CheckoutPage() {
   };
   const shippingCost     = selectedDelivery ? priceOf(selectedDelivery) : 0;
   const cartSubtotal     = parseFloat(cart?.subtotal || cart?.total || "0");
-  const discountPercent  = parseFloat(cart?.discount_percent || "0");
-  const discountAmount   = parseFloat(cart?.discount_amount || "0");
-  const cartTotal         = parseFloat(cart?.total || "0"); // post-discount
+  const couponWins       = !!(coupon && coupon.beats && coupon.amount > 0);
+  const couponAmount     = couponWins ? coupon!.amount : 0;
+  const discountPercent  = couponWins ? 0 : parseFloat(cart?.discount_percent || "0");
+  const discountAmount   = couponWins ? 0 : parseFloat(cart?.discount_amount || "0");
+  const cartTotal         = couponWins ? Math.max(cartSubtotal - couponAmount, 0) : parseFloat(cart?.total || "0"); // post-discount
   const orderTotal        = cartTotal + shippingCost;
   // Cards flagged "no store credit" can't be paid with credit: it only covers the rest (shipping included).
   const noCreditTotal     = parseFloat(cart?.no_credit_total || "0") || 0;
@@ -190,6 +212,7 @@ export default function CheckoutPage() {
           shipping_cost:       shippingCost,
           payment_method:      payment,
           use_store_credit:    creditApplied > 0,
+          coupon_code:         coupon ? coupon.code : "",
           pudo_locker_name:    delivery.pudo_locker_name,
           pudo_locker_address: delivery.pudo_locker_address,
           pudo_locker_code:    delivery.pudo_locker_code,
@@ -485,6 +508,21 @@ export default function CheckoutPage() {
                   <span>🤝 Community discount ({discountPercent.toFixed(0)}%)</span><span>-R {discountAmount.toFixed(2)}</span>
                 </div>
               )}
+              {couponWins && (
+                <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, color:"#10B981" }}>
+                  <span>🎟 Coupon {coupon!.code}</span><span>-R {couponAmount.toFixed(2)}</span>
+                </div>
+              )}
+              <div style={{ display:"flex", gap:6, margin:"4px 0" }}>
+                <input value={couponInput} onChange={e => setCouponInput(e.target.value)} placeholder="Coupon code"
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); applyCoupon(); } }}
+                  style={{ flex:1, minWidth:0, background:"#0e0e16", border:"1px solid #2a2a3a", borderRadius:8, color:"#fff", padding:"8px 10px", fontSize:13, textTransform:"uppercase" }} />
+                <button type="button" onClick={applyCoupon} disabled={couponBusy}
+                  style={{ background:"#2a2a3a", border:"none", color:"#fff", borderRadius:8, padding:"8px 14px", fontSize:13, fontWeight:600, cursor:"pointer" }}>
+                  {couponBusy ? "…" : "Apply"}
+                </button>
+              </div>
+              {couponMsg && <div style={{ fontSize:12, color: coupon ? "#10B981" : "#EF4444" }}>{couponMsg}</div>}
               <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, color:"#a0a0b0" }}>
                 <span>Shipping</span>
                 <span style={{ color:shippingCost===0?"#10B981":"#fff" }}>
