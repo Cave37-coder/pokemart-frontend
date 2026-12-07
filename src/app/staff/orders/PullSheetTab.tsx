@@ -141,7 +141,14 @@ export default function PullSheetTab() {
         </div>
         <div style={{ color: "#a0a0b0", fontSize: 12, marginTop: 4 }}>{sheet.done}/{sheet.total} lines done ({pct}%)</div>
         {hasPending && <button disabled={busy} onClick={() => window.confirm("Mark every remaining line as pulled?") && act("pull_all")} style={{ ...btn("#2563eb"), marginTop: 8 }}>✓ Mark all remaining as pulled</button>}
-        {allDone && <div style={{ color: "#4ade80", fontWeight: 700, marginTop: 8 }}>All lines done — set the order to Packed from the Orders tab.</div>}
+        {allDone && (sheet.status === "packed" ? (
+          <div style={{ color: "#4ade80", fontWeight: 700, marginTop: 8 }}>✓ All lines done — order is marked Packed.</div>
+        ) : ["pending", "pending_eft", "printed"].includes(sheet.status) ? (
+          <div style={{ marginTop: 8 }}>
+            <div style={{ color: "#4ade80", fontWeight: 700, marginBottom: 6 }}>All lines done.</div>
+            <button disabled={busy} onClick={() => window.confirm(`Mark order #${sheet.order_id} as Packed? The customer gets their status email.`) && act("mark_packed")} style={btn("#ff6b35")}>📦 Mark as Packed</button>
+          </div>
+        ) : <div style={{ color: "#4ade80", fontWeight: 700, marginTop: 8 }}>All lines done.</div>)}
       </div>
       {error && <div style={{ color: "#ff6b6b", marginBottom: 10 }}>{error}</div>}
       {msg && <div style={{ color: "#4ade80", marginBottom: 10 }}>{msg}</div>}
