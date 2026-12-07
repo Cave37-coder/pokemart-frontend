@@ -20,8 +20,8 @@ export default function CouponsTab() {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ code: "", description: "", kind: "percent", value: "10", min_spend: "", max_uses: "", per_customer: "1", expires_at: "", customer: "", count: "1" });
-  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
+  const [f, setF] = useState({ code: "", description: "", kind: "percent", value: "10", min_spend: "", max_uses: "", per_customer: "1", expires_at: "", customer: "", count: "1", send_email: false, note: "", email_to: "", email_name: "" });
+  const set = (k: string, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
 
   const load = useCallback(async () => {
     try {
@@ -41,7 +41,7 @@ export default function CouponsTab() {
       if (!res.ok) { setError(d.error || "Could not create the coupon."); }
       else {
         const codes = (d.results as Coupon[]).map((c) => c.code);
-        setMsg(codes.length === 1 ? `Created ${codes[0]}` : `Created ${codes.length} codes:\n${codes.join("\n")}`);
+        setMsg((codes.length === 1 ? `Created ${codes[0]}` : `Created ${codes.length} codes:\n${codes.join("\n")}`) + (d.email ? `\n${d.email}` : ""));
         set("code", ""); await load();
       }
     } catch { setError("Could not create the coupon — check your connection."); }
@@ -57,6 +57,25 @@ export default function CouponsTab() {
       const d = await res.json();
       if (!res.ok) setError(d.error || "Failed."); else load();
     } catch { setError("Failed — check your connection."); }
+  };
+
+  const emailIt = async (c: Coupon) => {
+    let email_to = "", email_name = "";
+    if (!c.customer) {
+      email_to = window.prompt(`Send ${c.code} to which email address?`) || "";
+      if (!email_to.trim()) return;
+      email_name = window.prompt("Customer's first name (for 'Hey ___!')", "") || "";
+    }
+    const note = window.prompt("Personal note to include (optional — leave blank for none):", "");
+    if (note === null) return;
+    try {
+      const res = await authFetch(`/api/orders/admin/coupons/${c.id}/`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "email", email_to, email_name, note }),
+      });
+      const d = await res.json();
+      if (!res.ok) { setError(d.error || "Email failed."); setMsg(""); } else { setError(""); setMsg(d.email || "Email sent."); }
+    } catch { setError("Email failed — check your connection."); }
   };
 
   const fmt = (c: Coupon) => (c.kind === "percent" ? `${Number(c.value)}% off` : `R${Number(c.value).toFixed(2)} off`);
@@ -80,6 +99,20 @@ export default function CouponsTab() {
           <div><span style={lbl}>Only for customer (username/email)</span><input value={f.customer} onChange={(e) => set("customer", e.target.value)} style={inp} /></div>
           <div style={{ gridColumn: "1 / -1" }}><span style={lbl}>Note (internal — prize, thank-you…)</span><input value={f.description} onChange={(e) => set("description", e.target.value)} style={inp} /></div>
         </div>
+        <label style={{ color: "#fff", fontSize: 13, display: "flex", alignItems: "center", gap: 8, marginTop: 12 }}>
+          <input type="checkbox" checked={f.send_email} onChange={(e) => set("send_email", e.target.checked)} />
+          📧 Email this coupon to the customer (single coupon only)
+        </label>
+        {f.send_email && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10, marginTop: 8 }}>
+            {!f.customer && <>
+              <div><span style={lbl}>Email address (or pick a customer above)</span><input value={f.email_to} onChange={(e) => set("email_to", e.target.value)} style={inp} /></div>
+              <div><span style={lbl}>Their first name</span><input value={f.email_name} onChange={(e) => set("email_name", e.target.value)} style={inp} /></div>
+            </>}
+            <div style={{ gridColumn: "1 / -1" }}><span style={lbl}>Personal note (shown in the email, optional)</span>
+              <textarea value={f.note} onChange={(e) => set("note", e.target.value)} rows={3} placeholder="e.g. Thanks for being such a great customer — enjoy!" style={{ ...inp, resize: "vertical" }} /></div>
+          </div>
+        )}
         <button disabled={busy} onClick={create} style={{ ...btn("#ff6b35"), marginTop: 10 }}>{busy ? "Creating…" : "Create"}</button>
         {error && <div style={{ color: "#ff6b6b", marginTop: 8 }}>{error}</div>}
         {msg && <pre style={{ color: "#4ade80", marginTop: 8, whiteSpace: "pre-wrap", fontSize: 14, fontWeight: 700 }}>{msg}</pre>}
@@ -101,6 +134,7 @@ export default function CouponsTab() {
             </div>
             <div style={{ display: "flex", gap: 6 }}>
               <button onClick={() => navigator.clipboard?.writeText(c.code)} style={btn("#2a2a3a")}>Copy</button>
+              <button onClick={() => emailIt(c)} style={btn("#2563eb")}>📧 Email</button>
               <button onClick={() => act(c, "toggle")} style={btn(c.active ? "#b45309" : "#16a34a")}>{c.active ? "Deactivate" : "Activate"}</button>
               {c.uses_count === 0 && <button onClick={() => act(c, "delete")} style={btn("#dc2626")}>Delete</button>}
             </div>
