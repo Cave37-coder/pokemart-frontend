@@ -1,0 +1,185 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { authFetch, SessionExpiredError } from "@/lib/api";
+
+// Live Pull Sheet (2026-12-07): tick cards off on screen instead of printing the pull sheet. A card you can't
+// find is recorded as Missing (site stock set to 0) and can then be refunded as store credit (if the customer
+// already paid) or simply taken off the order total (if not). Data: /api/orders/admin/pull-sheet/[<order_id>/].
+
+interface Line {
+  id: number; name: string; set_name: string; set_code: string; era: string; card_number: string; variant: string;
+  supertype: string; image_url: string; quantity: number; price: string; box: string;
+  pull_status: "pending" | "pulled" | "missing" | "refunded"; pull_note: string; refunded_amount: string;
+}
+interface Sheet {
+  order_id: number; customer: string; status: string; status_label: string; payment_method: string; paid: boolean;
+  delivery_method: string; total_price: string; customer_note: string; internal_note: string;
+  lines: Line[]; done: number; total: number; refund_credited?: boolean;
+}
+interface Row { order_id: number; customer: string; status_label: string; lines: number; done: number; missing: number }
+
+const R = (v: string | number) => `R${Number(v).toFixed(2)}`;
+const card: React.CSSProperties = { background: "#16161f", border: "1px solid #2a2a3a", borderRadius: 10, padding: 12 };
+const btn = (bg: string): React.CSSProperties => ({
+  background: bg, border: "none", color: "#fff", padding: "10px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer",
+});
+
+export default function PullSheetTab() {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const fail = (e: unknown, fallback: string) =>
+    setError(e instanceof SessionExpiredError ? "Session expired — please log in again." : fallback);
+
+  const loadList = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await authFetch("/api/orders/admin/pull-sheet/");
+      const d = await res.json();
+      setRows(d.orders || []); setError("");
+    } catch (e) { fail(e, "Failed to load orders."); } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { loadList(); }, [loadList]);
+
+  const open = async (id: number) => {
+    setLoading(true); setMsg("");
+    try {
+      const res = await authFetch(`/api/orders/admin/pull-sheet/${id}/`);
+      setSheet(await res.json()); setError("");
+    } catch (e) { fail(e, "Failed to load the pull sheet."); } finally { setLoading(false); }
+  };
+
+  const act = async (action: string, item?: Line, note?: string) => {
+    if (!sheet || busy) return;
+    setBusy(true); setMsg("");
+    try {
+      const res = await authFetch(`/api/orders/admin/pull-sheet/${sheet.order_id}/`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, item_id: item?.id, note }),
+      });
+      const d = await res.json();
+      if (!res.ok) { setError(d.error || "Failed."); }
+      else {
+        setSheet(d); setError("");
+        if (action === "refund") setMsg(d.refund_credited
+          ? `Refunded ${R(Number(item!.price) * item!.quantity)} as store credit.`
+          : `Taken off the order total (${R(Number(item!.price) * item!.quantity)}) — customer hadn't paid yet.`);
+      }
+    } catch (e) { fail(e, "Action failed — check your connection."); } finally { setBusy(false); }
+  };
+
+  const missing = (l: Line) => {
+    const note = window.prompt(`Record "${l.name}" as missing? Site stock goes to 0. Optional note:`, l.pull_note || "");
+    if (note !== null) act("missing", l, note);
+  };
+  const refund = (l: Line) => {
+    const v = R(Number(l.price) * l.quantity);
+    const how = sheet?.paid ? `${v} goes to the customer as store credit` : `${v} comes off the order total (not paid yet)`;
+    if (window.confirm(`Refund ${l.quantity}× ${l.name}?\n\n${how}.\nThis cannot be undone here.`)) act("refund", l);
+  };
+
+  if (!sheet) {
+    return (
+      <div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <div style={{ color: "#a0a0b0", fontSize: 13 }}>Orders to pull — tap one to open its live pull sheet.</div>
+          <button onClick={loadList} style={btn("#2a2a3a")}>↻ Refresh</button>
+        </div>
+        {error && <div style={{ color: "#ff6b6b", marginBottom: 10 }}>{error}</div>}
+        {loading ? <div style={{ color: "#a0a0b0" }}>Loading…</div> : rows.length === 0 ? (
+          <div style={{ color: "#a0a0b0" }}>Nothing waiting to be pulled.</div>
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {rows.map((r) => (
+              <button key={r.order_id} onClick={() => open(r.order_id)} style={{ ...card, textAlign: "left", cursor: "pointer", color: "#fff" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <b>#{r.order_id} · {r.customer}</b>
+                  <span style={{ color: r.done === r.lines ? "#4ade80" : "#ffb347", fontWeight: 700 }}>{r.done}/{r.lines} pulled</span>
+                </div>
+                <div style={{ color: "#a0a0b0", fontSize: 12, marginTop: 4 }}>
+                  {r.status_label}{r.missing ? ` · ${r.missing} missing` : ""}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // group by era + set, same order as the paper sheet
+  const groups: { key: string; title: string; lines: Line[] }[] = [];
+  for (const l of sheet.lines) {
+    const key = `${l.era}|${l.set_code}|${l.set_name}`;
+    let g = groups[groups.length - 1];
+    if (!g || g.key !== key) { g = { key, title: l.set_name ? `${l.set_name}${l.era ? " · " + l.era : ""}` : "Other items", lines: [] }; groups.push(g); }
+    g.lines.push(l);
+  }
+  const pct = sheet.total ? Math.round((sheet.done / sheet.total) * 100) : 0;
+  const allDone = sheet.total > 0 && sheet.done === sheet.total;
+  const hasPending = sheet.lines.some((l) => l.pull_status === "pending");
+
+  return (
+    <div>
+      <button onClick={() => { setSheet(null); loadList(); }} style={{ ...btn("#2a2a3a"), marginBottom: 12 }}>← All orders</button>
+      <div style={{ ...card, marginBottom: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", color: "#fff" }}>
+          <b style={{ fontSize: 16 }}>Order #{sheet.order_id} · {sheet.customer}</b>
+          <span style={{ color: "#a0a0b0", fontSize: 13 }}>
+            {sheet.status_label} · {sheet.paid ? "Paid" : "Not paid yet"} · {R(sheet.total_price)}
+          </span>
+        </div>
+        {sheet.customer_note && <div style={{ color: "#ffb347", fontSize: 12, marginTop: 6 }}>Customer note: {sheet.customer_note}</div>}
+        <div style={{ background: "#0e0e16", borderRadius: 6, height: 10, marginTop: 10, overflow: "hidden" }}>
+          <div style={{ width: `${pct}%`, height: "100%", background: allDone ? "#4ade80" : "#ff6b35", transition: "width .2s" }} />
+        </div>
+        <div style={{ color: "#a0a0b0", fontSize: 12, marginTop: 4 }}>{sheet.done}/{sheet.total} lines done ({pct}%)</div>
+        {hasPending && <button disabled={busy} onClick={() => window.confirm("Mark every remaining line as pulled?") && act("pull_all")} style={{ ...btn("#2563eb"), marginTop: 8 }}>✓ Mark all remaining as pulled</button>}
+        {allDone && <div style={{ color: "#4ade80", fontWeight: 700, marginTop: 8 }}>All lines done — set the order to Packed from the Orders tab.</div>}
+      </div>
+      {error && <div style={{ color: "#ff6b6b", marginBottom: 10 }}>{error}</div>}
+      {msg && <div style={{ color: "#4ade80", marginBottom: 10 }}>{msg}</div>}
+
+      {groups.map((g) => (
+        <div key={g.key} style={{ marginBottom: 16 }}>
+          <div style={{ color: "#ff6b35", fontWeight: 700, fontSize: 13, margin: "0 0 6px" }}>{g.title}</div>
+          <div style={{ display: "grid", gap: 8 }}>
+            {g.lines.map((l) => {
+              const st = l.pull_status;
+              const bg = st === "pulled" ? "#12261a" : st === "missing" ? "#2a1f10" : st === "refunded" ? "#2a1414" : "#16161f";
+              return (
+                <div key={l.id} style={{ ...card, background: bg, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  {l.image_url ? <img src={l.image_url} alt="" style={{ width: 48, height: 67, objectFit: "cover", borderRadius: 4 }} /> : <div style={{ width: 48, height: 67, background: "#0e0e16", borderRadius: 4 }} />}
+                  <div style={{ flex: 1, minWidth: 160, color: "#fff" }}>
+                    <div style={{ fontWeight: 700, textDecoration: st === "pulled" ? "line-through" : "none" }}>
+                      {l.quantity > 1 && <span style={{ color: "#ff6b35" }}>{l.quantity}× </span>}{l.name}
+                    </div>
+                    <div style={{ color: "#a0a0b0", fontSize: 12 }}>
+                      {l.card_number && `#${l.card_number} · `}{l.variant && `${l.variant} · `}{R(l.price)}
+                      {l.box && <b style={{ color: "#fff" }}> · {l.box}</b>}
+                    </div>
+                    {st === "missing" && <div style={{ color: "#ffb347", fontSize: 12 }}>Missing{l.pull_note ? ` — ${l.pull_note}` : ""}</div>}
+                    {st === "refunded" && <div style={{ color: "#ff8080", fontSize: 12 }}>Refunded {R(l.refunded_amount)}{l.pull_note ? ` — ${l.pull_note}` : ""}</div>}
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {st === "pending" && <button disabled={busy} onClick={() => act("pulled", l)} style={btn("#16a34a")}>✓ Pulled</button>}
+                    {st === "pulled" && <button disabled={busy} onClick={() => act("pending", l)} style={btn("#2a2a3a")}>Undo</button>}
+                    {(st === "pending" || st === "pulled") && <button disabled={busy} onClick={() => missing(l)} style={btn("#b45309")}>Missing</button>}
+                    {st === "missing" && <>
+                      <button disabled={busy} onClick={() => refund(l)} style={btn("#dc2626")}>Refund</button>
+                      <button disabled={busy} onClick={() => act("pending", l)} style={btn("#2a2a3a")}>Found it</button>
+                    </>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
