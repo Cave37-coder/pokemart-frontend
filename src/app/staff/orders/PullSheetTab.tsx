@@ -8,7 +8,7 @@ import { authFetch, SessionExpiredError } from "@/lib/api";
 
 interface Line {
   id: number; name: string; set_name: string; set_code: string; era: string; card_number: string; variant: string;
-  supertype: string; image_url: string; quantity: number; pulled_qty: number; price: string; box: string;
+  variant_label: string; supertype: string; image_url: string; quantity: number; pulled_qty: number; price: string; box: string;
   pull_status: "pending" | "pulled" | "missing" | "refunded"; pull_note: string; refunded_amount: string;
 }
 interface Sheet {
@@ -167,9 +167,13 @@ export default function PullSheetTab() {
                     <div style={{ fontWeight: 700, textDecoration: st === "pulled" ? "line-through" : "none" }}>
                       {l.quantity > 1 && <span style={{ color: "#ff6b35" }}>{l.quantity}× </span>}{l.name}
                     </div>
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginTop: 2 }}>
+                      {l.card_number && <span style={{ color: "#fff", fontSize: 22, fontWeight: 800 }}>#{l.card_number}</span>}
+                      {l.variant_label && <span style={{ color: l.variant === "N" ? "#e5e7eb" : "#fbbf24", fontSize: 16, fontWeight: 800, background: "#0e0e16", border: "1px solid #2a2a3a", borderRadius: 6, padding: "1px 8px" }}>{l.variant_label}</span>}
+                    </div>
                     <div style={{ color: "#a0a0b0", fontSize: 12 }}>
-                      {l.card_number && `#${l.card_number} · `}{l.variant && `${l.variant} · `}{R(l.price)}
-                      {l.box && <b style={{ color: "#fff" }}> · {l.box}</b>}
+                      {R(l.price)}
+                      {l.box && <b style={{ color: "#fff", fontSize: 13 }}> · {l.box}</b>}
                     </div>
                     {l.quantity > 1 && <div style={{ color: l.pulled_qty >= l.quantity ? "#4ade80" : "#ffb347", fontSize: 13, fontWeight: 700 }}>Counted {l.pulled_qty} of {l.quantity}</div>}
                     {st === "missing" && <div style={{ color: "#ffb347", fontSize: 12 }}>Missing {shortOf(l)}{l.pull_note ? ` — ${l.pull_note}` : ""}</div>}
