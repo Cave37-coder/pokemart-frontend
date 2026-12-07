@@ -8,7 +8,7 @@ import { authFetch, SessionExpiredError } from "@/lib/api";
 
 interface Line {
   id: number; name: string; set_name: string; set_code: string; era: string; card_number: string; variant: string;
-  supertype: string; image_url: string; quantity: number; price: string; box: string;
+  supertype: string; image_url: string; quantity: number; pulled_qty: number; price: string; box: string;
   pull_status: "pending" | "pulled" | "missing" | "refunded"; pull_note: string; refunded_amount: string;
 }
 interface Sheet {
@@ -53,33 +53,35 @@ export default function PullSheetTab() {
     } catch (e) { fail(e, "Failed to load the pull sheet."); } finally { setLoading(false); }
   };
 
-  const act = async (action: string, item?: Line, note?: string) => {
+  const act = async (action: string, item?: Line, note?: string, extra: Record<string, unknown> = {}) => {
     if (!sheet || busy) return;
     setBusy(true); setMsg("");
     try {
       const res = await authFetch(`/api/orders/admin/pull-sheet/${sheet.order_id}/`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, item_id: item?.id, note }),
+        body: JSON.stringify({ action, item_id: item?.id, note, ...extra }),
       });
       const d = await res.json();
       if (!res.ok) { setError(d.error || "Failed."); }
       else {
         setSheet(d); setError("");
         if (action === "refund") setMsg(d.refund_credited
-          ? `Refunded ${R(Number(item!.price) * item!.quantity)} as store credit.`
-          : `Taken off the order total (${R(Number(item!.price) * item!.quantity)}) — customer hadn't paid yet.`);
+          ? `Refunded ${R(Number(item!.price) * shortOf(item!))} as store credit.`
+          : `Taken off the order total (${R(Number(item!.price) * shortOf(item!))}) — customer hadn't paid yet.`);
       }
     } catch (e) { fail(e, "Action failed — check your connection."); } finally { setBusy(false); }
   };
 
+  const shortOf = (l: Line) => Math.max(l.quantity - l.pulled_qty, 1);
   const missing = (l: Line) => {
-    const note = window.prompt(`Record "${l.name}" as missing? Site stock goes to 0. Optional note:`, l.pull_note || "");
+    const note = window.prompt(`Record ${shortOf(l)} of "${l.name}" as missing${l.pulled_qty ? ` (you found ${l.pulled_qty} of ${l.quantity})` : ""}? Site stock goes to 0. Optional note:`, l.pull_note || "");
     if (note !== null) act("missing", l, note);
   };
   const refund = (l: Line) => {
-    const v = R(Number(l.price) * l.quantity);
+    const n = shortOf(l);
+    const v = R(Number(l.price) * n);
     const how = sheet?.paid ? `${v} goes to the customer as store credit` : `${v} comes off the order total (not paid yet)`;
-    if (window.confirm(`Refund ${l.quantity}× ${l.name}?\n\n${how}.\nThis cannot be undone here.`)) act("refund", l);
+    if (window.confirm(`Refund ${n}× ${l.name}?\n\n${how}.\nThis cannot be undone here.`)) act("refund", l);
   };
 
   if (!sheet) {
@@ -162,16 +164,22 @@ export default function PullSheetTab() {
                       {l.card_number && `#${l.card_number} · `}{l.variant && `${l.variant} · `}{R(l.price)}
                       {l.box && <b style={{ color: "#fff" }}> · {l.box}</b>}
                     </div>
-                    {st === "missing" && <div style={{ color: "#ffb347", fontSize: 12 }}>Missing{l.pull_note ? ` — ${l.pull_note}` : ""}</div>}
+                    {l.quantity > 1 && <div style={{ color: l.pulled_qty >= l.quantity ? "#4ade80" : "#ffb347", fontSize: 13, fontWeight: 700 }}>Counted {l.pulled_qty} of {l.quantity}</div>}
+                    {st === "missing" && <div style={{ color: "#ffb347", fontSize: 12 }}>Missing {shortOf(l)}{l.pull_note ? ` — ${l.pull_note}` : ""}</div>}
                     {st === "refunded" && <div style={{ color: "#ff8080", fontSize: 12 }}>Refunded {R(l.refunded_amount)}{l.pull_note ? ` — ${l.pull_note}` : ""}</div>}
                   </div>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {st === "pending" && <button disabled={busy} onClick={() => act("pulled", l)} style={btn("#16a34a")}>✓ Pulled</button>}
+                    {l.quantity > 1 && (st === "pending" || st === "pulled") && <>
+                      <button disabled={busy || l.pulled_qty <= 0} onClick={() => act("count", l, "", { qty: l.pulled_qty - 1 })} style={{ ...btn("#2a2a3a"), minWidth: 44, fontSize: 18 }}>−</button>
+                      <div style={{ color: "#fff", fontWeight: 800, fontSize: 18, minWidth: 54, textAlign: "center", alignSelf: "center" }}>{l.pulled_qty}/{l.quantity}</div>
+                      <button disabled={busy || l.pulled_qty >= l.quantity} onClick={() => act("count", l, "", { qty: l.pulled_qty + 1 })} style={{ ...btn("#2563eb"), minWidth: 44, fontSize: 18 }}>+</button>
+                    </>}
+                    {st === "pending" && <button disabled={busy} onClick={() => act("pulled", l)} style={btn("#16a34a")}>{l.quantity > 1 ? `✓ All ${l.quantity}` : "✓ Pulled"}</button>}
                     {st === "pulled" && <button disabled={busy} onClick={() => act("pending", l)} style={btn("#2a2a3a")}>Undo</button>}
                     {(st === "pending" || st === "pulled") && <button disabled={busy} onClick={() => missing(l)} style={btn("#b45309")}>Missing</button>}
                     {st === "missing" && <>
                       <button disabled={busy} onClick={() => refund(l)} style={btn("#dc2626")}>Refund</button>
-                      <button disabled={busy} onClick={() => act("pending", l)} style={btn("#2a2a3a")}>Found it</button>
+                      <button disabled={busy} onClick={() => act("pending", l, "", { reset: false })} style={btn("#2a2a3a")}>Found it</button>
                     </>}
                   </div>
                 </div>
