@@ -38,7 +38,7 @@ export default function AuctionsPage() {
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px", color: "#fff" }}>
       <h1 style={{ fontSize: 28, fontWeight: 800, margin: "0 0 6px" }}>🔨 Auctions</h1>
-      <p style={{ color: "#a0a0b0", fontSize: 14, marginTop: 0 }}>Bid on single cards, bundles and sealed product. Winners pay within 12 hours (PayFast or EFT).</p>
+      <p style={{ color: "#a0a0b0", fontSize: 14, marginTop: 0 }}>Bid on single cards, bundles and sealed product. All auctions end at 20:30; winners pay by 18:00 the next day (PayFast or EFT).</p>
       {err && <p style={{ color: "#ef4444" }}>{err}</p>}
       {!d && !err && <p style={{ color: "#a0a0b0" }}>Loading…</p>}
       {d && (d.live.length === 0 ? <p style={{ color: "#a0a0b0" }}>No live auctions right now — check back soon!</p> : <div style={grid}>{d.live.map((a) => <Tile key={a.id} a={a} now={now} />)}</div>)}

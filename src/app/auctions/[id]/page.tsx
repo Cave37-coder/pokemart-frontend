@@ -58,7 +58,7 @@ export default function AuctionPage() {
     if (j) { setMsg(j.message + (j.extended ? " Time was extended." : "")); setAmount(""); load(); }
   };
   const buyNow = async () => {
-    if (!d || !confirm(`Buy it now for ${rand(d.buy_now_price!)}? You'll have ${d.payment_hours} hours to pay.`)) return;
+    if (!d || !confirm(`Buy it now for ${rand(d.buy_now_price!)}? You'll need to pay by 18:00 tomorrow.`)) return;
     const j = await post(`/api/auctions/${id}/buy-now/`, {});
     if (j) { setMsg("It's yours! Choose how to pay below."); load(); }
   };
@@ -140,7 +140,7 @@ export default function AuctionPage() {
           {d.my_offer && !d.my_offer.expired && (
             <div style={{ ...box, borderColor: "#ff6b35" }}>
               <b style={{ fontSize: 16 }}>{d.my_offer.is_second_chance ? "It's yours if you want it!" : "🎉 You won!"}</b>
-              <div style={{ fontSize: 14, margin: "6px 0" }}>Pay <b>{rand(d.my_offer.amount)}</b> within <b style={{ color: offerLeft < 3600e3 ? "#ef4444" : "#fff" }}>{countdown(offerLeft)}</b> or it goes to the next bidder.</div>
+              <div style={{ fontSize: 14, margin: "6px 0" }}>Pay <b>{rand(d.my_offer.amount)}</b> by <b>18:00 tomorrow</b> — <b style={{ color: offerLeft < 3600e3 ? "#ef4444" : "#fff" }}>{countdown(offerLeft)}</b> left, or it goes to the next bidder.</div>
               {d.my_offer.order_id ? (
                 <Link href={`/orders/${d.my_offer.order_id}${d.my_offer.payment_method === "eft" ? "?payment=eft" : ""}`} style={{ ...btn("#ff6b35"), display: "inline-block", textDecoration: "none" }}>Continue to payment ({d.my_offer.payment_method === "eft" ? "EFT" : "PayFast"})</Link>
               ) : (
