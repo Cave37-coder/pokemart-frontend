@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { authFetch, SessionExpiredError } from "@/lib/api";
 
 // Live Pull Sheet (2026-12-07): tick cards off on screen instead of printing the pull sheet. A card you can't
@@ -53,23 +53,48 @@ export default function PullSheetTab() {
     } catch (e) { fail(e, "Failed to load the pull sheet."); } finally { setLoading(false); }
   };
 
+  // Instant feedback (2026-12-08, Michael: "Pulled takes very long to change to Undo"): the simple actions update
+  // the screen immediately and the server answer only reconciles. Out-of-order answers are ignored via `seq`.
+  const seq = useRef(0);
+  const optimistic = (sh: Sheet, action: string, item?: Line, extra: Record<string, unknown> = {}): Sheet | null => {
+    if (!["pulled", "pending", "count", "pull_all"].includes(action)) return null;
+    const lines = sh.lines.map((l) => {
+      if (action === "pull_all") return l.pull_status === "pending" ? { ...l, pull_status: "pulled" as const, pulled_qty: l.quantity } : l;
+      if (!item || l.id !== item.id) return l;
+      if (action === "pulled") return { ...l, pull_status: "pulled" as const, pulled_qty: l.quantity };
+      if (action === "pending") return { ...l, pull_status: "pending" as const, pulled_qty: extra.reset === false ? l.pulled_qty : 0 };
+      const n = Math.max(0, Math.min(Number(extra.qty), l.quantity));
+      return { ...l, pulled_qty: n, pull_status: (n >= l.quantity ? "pulled" : "pending") as Line["pull_status"] };
+    });
+    return { ...sh, lines, done: lines.filter((l) => l.pull_status !== "pending").length };
+  };
+
   const act = async (action: string, item?: Line, note?: string, extra: Record<string, unknown> = {}) => {
-    if (!sheet || busy) return;
-    setBusy(true); setMsg("");
+    if (!sheet) return;
+    const fast = ["pulled", "pending", "count", "pull_all"].includes(action);
+    if (!fast && busy) return;
+    const before = sheet;
+    const guess = optimistic(sheet, action, item, extra);
+    if (guess) setSheet(guess);
+    const mine = ++seq.current;
+    if (!fast) setBusy(true);
+    setMsg("");
     try {
       const res = await authFetch(`/api/orders/admin/pull-sheet/${sheet.order_id}/`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, item_id: item?.id, note, ...extra }),
       });
       const d = await res.json();
-      if (!res.ok) { setError(d.error || "Failed."); }
+      if (!res.ok) { setError(d.error || "Failed."); if (guess && mine === seq.current) setSheet(before); }
       else {
-        setSheet(d); setError("");
+        if (mine === seq.current) setSheet(d);
+        setError("");
         if (action === "refund") setMsg(d.refund_credited
           ? `Refunded ${R(Number(item!.price) * shortOf(item!))} as store credit.`
           : `Taken off the order total (${R(Number(item!.price) * shortOf(item!))}) — customer hadn't paid yet.`);
       }
-    } catch (e) { fail(e, "Action failed — check your connection."); } finally { setBusy(false); }
+    } catch (e) { fail(e, "Action failed — check your connection."); if (guess && mine === seq.current) setSheet(before); }
+    finally { if (!fast) setBusy(false); }
   };
 
   const shortOf = (l: Line) => Math.max(l.quantity - l.pulled_qty, 1);
@@ -181,12 +206,12 @@ export default function PullSheetTab() {
                   </div>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {l.quantity > 1 && (st === "pending" || st === "pulled") && <>
-                      <button disabled={busy || l.pulled_qty <= 0} onClick={() => act("count", l, "", { qty: l.pulled_qty - 1 })} style={{ ...btn("#2a2a3a"), minWidth: 44, fontSize: 18 }}>−</button>
+                      <button disabled={l.pulled_qty <= 0} onClick={() => act("count", l, "", { qty: l.pulled_qty - 1 })} style={{ ...btn("#2a2a3a"), minWidth: 44, fontSize: 18 }}>−</button>
                       <div style={{ color: "#fff", fontWeight: 800, fontSize: 18, minWidth: 54, textAlign: "center", alignSelf: "center" }}>{l.pulled_qty}/{l.quantity}</div>
-                      <button disabled={busy || l.pulled_qty >= l.quantity} onClick={() => act("count", l, "", { qty: l.pulled_qty + 1 })} style={{ ...btn("#2563eb"), minWidth: 44, fontSize: 18 }}>+</button>
+                      <button disabled={l.pulled_qty >= l.quantity} onClick={() => act("count", l, "", { qty: l.pulled_qty + 1 })} style={{ ...btn("#2563eb"), minWidth: 44, fontSize: 18 }}>+</button>
                     </>}
-                    {st === "pending" && <button disabled={busy} onClick={() => act("pulled", l)} style={btn("#16a34a")}>{l.quantity > 1 ? `✓ All ${l.quantity}` : "✓ Pulled"}</button>}
-                    {st === "pulled" && <button disabled={busy} onClick={() => act("pending", l)} style={btn("#2a2a3a")}>Undo</button>}
+                    {st === "pending" && <button onClick={() => act("pulled", l)} style={btn("#16a34a")}>{l.quantity > 1 ? `✓ All ${l.quantity}` : "✓ Pulled"}</button>}
+                    {st === "pulled" && <button onClick={() => act("pending", l)} style={btn("#2a2a3a")}>Undo</button>}
                     {(st === "pending" || st === "pulled") && <button disabled={busy} onClick={() => missing(l)} style={btn("#b45309")}>Missing</button>}
                     {st === "missing" && <>
                       <button disabled={busy} onClick={() => refund(l)} style={btn("#dc2626")}>Refund</button>
