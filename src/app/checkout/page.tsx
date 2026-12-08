@@ -41,7 +41,7 @@ interface Profile {
 
 interface CartItem {
   id: number; quantity: number; subtotal: string;
-  product: { id: number; name: string; price: string; image_small_url: string; card_set: { code: string; name: string }; no_store_credit?: boolean } | null;
+  product: { id: number; name: string; price: string; sale_price?: string | null; sale_percent?: string | null; image_small_url: string; card_set: { code: string; name: string }; no_store_credit?: boolean } | null;
 }
 
 interface Cart {
@@ -150,6 +150,7 @@ export default function CheckoutPage() {
   };
   const shippingCost     = selectedDelivery ? priceOf(selectedDelivery) : 0;
   const cartSubtotal     = parseFloat(cart?.subtotal || cart?.total || "0");
+  const saleSavings      = (cart?.items || []).reduce((s, i) => (i.product && i.product.sale_price ? s + (parseFloat(i.product.price) - parseFloat(i.product.sale_price)) * i.quantity : s), 0);
   const couponWins       = !!(coupon && coupon.beats && coupon.amount > 0);
   const couponAmount     = couponWins ? coupon!.amount : 0;
   const discountPercent  = couponWins ? 0 : parseFloat(cart?.discount_percent || "0");
@@ -500,6 +501,12 @@ export default function CheckoutPage() {
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ fontSize:12, color:"#ddd", fontWeight:500, lineHeight:1.3 }}>{item.product.name}</div>
                     <div style={{ fontSize:11, color:"#555" }}>Qty {item.quantity}</div>
+                    {item.product.sale_price && (
+                      <div style={{ fontSize:11, marginTop:2 }}>
+                        <span style={{ textDecoration:"line-through", color:"#777" }}>R {parseFloat(item.product.price).toFixed(2)}</span>
+                        <span style={{ background:"#dc2626", color:"#fff", fontWeight:800, fontSize:9, borderRadius:4, padding:"1px 5px", marginLeft:6 }}>SALE -{parseFloat(item.product.sale_percent || '0')}%</span>
+                      </div>
+                    )}
                   </div>
                   <div style={{ fontSize:13, fontWeight:600, color:"#fff", flexShrink:0 }}>R {parseFloat(item.subtotal).toFixed(2)}</div>
                 </div>
@@ -513,6 +520,11 @@ export default function CheckoutPage() {
               {discountAmount > 0 && (
                 <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, color:"#10B981" }}>
                   <span>🤝 Community discount ({discountPercent.toFixed(0)}%)</span><span>-R {discountAmount.toFixed(2)}</span>
+                </div>
+              )}
+              {saleSavings > 0.004 && (
+                <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, color:"#f87171", fontWeight:700 }}>
+                  <span>🔥 Sale savings (already in your prices)</span><span>R {saleSavings.toFixed(2)}</span>
                 </div>
               )}
               {couponWins && (

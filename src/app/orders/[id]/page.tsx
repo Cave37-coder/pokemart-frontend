@@ -13,7 +13,7 @@ interface OrderItem {
   id: number;
   product: { id: number; name: string; image_small_url: string; card_set: { code: string; name: string } } | null;
   product_name: string; product_sku: string;
-  quantity: number; price_at_purchase: string; subtotal: string;
+  quantity: number; price_at_purchase: string; subtotal: string; regular_price?: string | null; sale_percent?: string | null;
 }
 interface Order {
   id: number; status: string; status_display: string; total_price: string;
@@ -153,6 +153,8 @@ export default function OrderDetailPage() {
       <BackButton fallbackHref="/orders" style={{ color:"#ff6b35" }}>Back to orders</BackButton>
     </div>
   );
+  // Sale savings (2026-12-08): regular price minus what was charged, on items bought during a sale event.
+  const saleSavings = order.items.reduce((s, i) => (i.regular_price ? s + (parseFloat(i.regular_price) - parseFloat(i.price_at_purchase)) * i.quantity : s), 0);
 
   const currentStepIndex = STEPS.findIndex(s => s.key === order.status);
   const isCancelled = order.status === "cancelled";
@@ -390,11 +392,24 @@ export default function OrderDetailPage() {
                 {item.product?.name || item.product_name || "Item no longer available"}
               </div>
               <div style={{ fontSize:11, color:"#555" }}>{item.product?.card_set?.name} · x{item.quantity}</div>
+              {item.regular_price && item.sale_percent && (
+                <div style={{ fontSize:11, marginTop:2 }}>
+                  <span style={{ textDecoration:"line-through", color:"#777" }}>R{parseFloat(item.regular_price).toFixed(2)}</span>
+                  <span style={{ color:"#4ade80", fontWeight:700 }}> R{parseFloat(item.price_at_purchase).toFixed(2)}</span>
+                  <span style={{ background:"#dc2626", color:"#fff", fontWeight:800, fontSize:9, borderRadius:4, padding:"1px 5px", marginLeft:6 }}>SALE -{parseFloat(item.sale_percent)}%</span>
+                </div>
+              )}
             </div>
             <div style={{ fontSize:14, fontWeight:700, color:"#ff6b35", flexShrink:0 }}>R{parseFloat(item.subtotal).toFixed(2)}</div>
           </div>
         ))}
         <div style={{ marginTop:14, paddingTop:12, borderTop:"1px solid #2a2a3a", display:"flex", flexDirection:"column", gap:6 }}>
+          {saleSavings > 0.004 && (
+            <div style={{ display:"flex", justifyContent:"space-between" }}>
+              <span style={{ color:"#f87171", fontSize:13, fontWeight:700 }}>🔥 You saved with our sale prices</span>
+              <span style={{ color:"#f87171", fontSize:13, fontWeight:700 }}>R{saleSavings.toFixed(2)}</span>
+            </div>
+          )}
           {parseFloat(order.discount_amount || "0") > 0 && (
             <div style={{ display:"flex", justifyContent:"space-between" }}>
               <span style={{ color:"#10B981", fontSize:13 }}>🤝 Community discount ({parseFloat(order.discount_percent || "0").toFixed(0)}%)</span>

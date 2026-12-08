@@ -117,6 +117,7 @@ export default function PilePage() {
   // Sold-out warning (2026-11-05): cards can sell to someone else while they sit in a pile.
   const short = items.filter((i) => i.product && i.product.stock < i.quantity);
   const subtotal = parseFloat(cart?.subtotal || cart?.total || "0");
+  const saleSavings = items.reduce((s, i) => (i.product && i.product.sale_price ? s + (parseFloat(i.product.price) - parseFloat(i.product.sale_price)) * i.quantity : s), 0);
   const discountPercent = parseFloat(cart?.discount_percent || "0");
   const discountAmount = parseFloat(cart?.discount_amount || "0");
   const total = parseFloat(cart?.total || "0");
@@ -219,6 +220,11 @@ export default function PilePage() {
               <span style={{ color: "#a0a0b0" }}>Subtotal ({items.length} cards)</span>
               <span style={{ fontWeight: 700, color: "#fff", fontSize: 16 }}>R {subtotal.toFixed(2)}</span>
             </div>
+            {saleSavings > 0.004 && (
+              <div style={{ display: "flex", justifyContent: "space-between", margin: "6px 0", fontSize: 13, color: "#f87171", fontWeight: 700 }}>
+                <span>🔥 You&apos;re saving with our sale prices</span><span>R {saleSavings.toFixed(2)}</span>
+              </div>
+            )}
             {discountAmount > 0 && (
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                 <span style={{ color: "#10B981" }}>🤝 Community discount ({discountPercent.toFixed(0)}%)</span>
