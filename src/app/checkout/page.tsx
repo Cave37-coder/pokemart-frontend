@@ -71,6 +71,13 @@ export default function CheckoutPage() {
   const [quote, setQuote] = useState<{ cards: number; size: string; up_to_cards: number; prices: Record<string, string> } | null>(null);
   const [useCredit, setUseCredit] = useState(true);
   // Coupon (2026-12-07): validated against the server; the server re-checks at checkout.
+  const [randPerBuck, setRandPerBuck] = useState(0); // Bulk Bucks: 0 = off / unknown
+  useEffect(() => {
+    const t = localStorage.getItem("access_token");
+    if (!t) return;
+    fetch(`${API_URL}/api/loyalty/`, { headers: { Authorization: `Bearer ${t}` } })
+      .then(r => (r.ok ? r.json() : null)).then(d => { if (d && d.enabled) setRandPerBuck(parseFloat(d.rand_per_buck) || 0); }).catch(() => {});
+  }, []);
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<{ code: string; amount: number; beats: boolean; message: string } | null>(null);
   const [couponMsg, setCouponMsg] = useState("");
@@ -544,6 +551,12 @@ export default function CheckoutPage() {
                 </>
               )}
             </div>
+
+            {randPerBuck > 0 && cartTotal > 0 && Math.floor(cartTotal / randPerBuck) > 0 && (
+              <div style={{ marginTop:10, fontSize:12, color:"#fbbf24" }}>
+                ⭐ You&apos;ll earn about {Math.floor(cartTotal / randPerBuck)} Bulk Bucks on this order.
+              </div>
+            )}
 
             <PrepTimeCheckout courier={shipping !== "collection"} />
 

@@ -18,16 +18,21 @@ export default function StoreCreditPanel({ sectionStyle }: { sectionStyle: React
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
-    if (!token) return;
-    fetch(`${API_URL}/api/auth/store-credit/`, { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!d) return;
-        setBalance(parseFloat(d.balance) || 0);
-        setRows(d.transactions || []);
-      })
-      .catch(() => {});
+    const load = () => {
+      const token = localStorage.getItem("access_token");
+      if (!token) return;
+      fetch(`${API_URL}/api/auth/store-credit/`, { headers: { Authorization: `Bearer ${token}` } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d) return;
+          setBalance(parseFloat(d.balance) || 0);
+          setRows(d.transactions || []);
+        })
+        .catch(() => {});
+    };
+    load();
+    window.addEventListener("credit-updated", load); // Bulk Bucks redemption adds store credit
+    return () => window.removeEventListener("credit-updated", load);
   }, []);
 
   if (balance === null || (balance === 0 && rows.length === 0)) return null;

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import NotificationSettings from "@/components/NotificationSettings";
 import StoreCreditPanel from "@/components/StoreCreditPanel";
+import BulkBucksPanel from "@/components/BulkBucksPanel";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://pokemart-api-production.up.railway.app";
 
@@ -251,6 +252,7 @@ export default function ProfilePage() {
 
         {/* Store credit (2026-10-27) -- only shown once the customer has had credit */}
         <StoreCreditPanel sectionStyle={sectionStyle} />
+        <BulkBucksPanel sectionStyle={sectionStyle} />
 
         {/* Account Info — names editable, username locked */}
         <div style={sectionStyle}>
