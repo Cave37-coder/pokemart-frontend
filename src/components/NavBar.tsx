@@ -403,7 +403,7 @@ export default function NavBar() {
         }
       `}</style>
 
-      <Link href="/" style={{ display: "flex", alignItems: "center", gap: "10px", textDecoration: "none", position: "relative", zIndex: 1 }}>
+      <Link prefetch={false} href="/" style={{ display: "flex", alignItems: "center", gap: "10px", textDecoration: "none", position: "relative", zIndex: 1 }}>
         <img src="/pokebulk-logo.png" alt="PokeBulk SA" style={{ height: "48px", width: "48px", objectFit: "contain" }} />
         <span style={{ fontWeight: 700, fontSize: "18px", color: "#fff" }}>PokeBulk</span>
         <span style={{ color: "#ff6b35", fontWeight: 700, fontSize: "18px" }}>SA</span>
@@ -486,7 +486,7 @@ export default function NavBar() {
         </div>
 
         {user && (
-          <Link href="/orders" className="pb-nav-link" style={{ color: isActive("/orders") ? "#fff" : "#a0a0b0", textDecoration: "none", fontSize: "14px", position: "relative" }}>
+          <Link prefetch={false} href="/orders" className="pb-nav-link" style={{ color: isActive("/orders") ? "#fff" : "#a0a0b0", textDecoration: "none", fontSize: "14px", position: "relative" }}>
             My Orders
             {isActive("/orders") && <span className="pb-nav-underline"><FoilUnderline /></span>}
           </Link>
@@ -530,7 +530,7 @@ export default function NavBar() {
         )}
 
         {user && (
-          <Link href="/messages" className="pb-nav-link" style={{ display: "flex", alignItems: "center", gap: "6px", color: isActive("/messages") ? "#fff" : "#a0a0b0", textDecoration: "none", fontSize: "14px", position: "relative" }}>
+          <Link prefetch={false} href="/messages" className="pb-nav-link" style={{ display: "flex", alignItems: "center", gap: "6px", color: isActive("/messages") ? "#fff" : "#a0a0b0", textDecoration: "none", fontSize: "14px", position: "relative" }}>
             Messages
             {unreadCount > 0 && (
               <span style={{
@@ -542,7 +542,7 @@ export default function NavBar() {
           </Link>
         )}
 
-        <Link href="/pile" className="pb-nav-link" style={{ display: "flex", alignItems: "center", gap: "6px", color: isActive("/pile") ? "#fff" : "#a0a0b0", textDecoration: "none", fontSize: "14px", position: "relative" }}>
+        <Link prefetch={false} href="/pile" className="pb-nav-link" style={{ display: "flex", alignItems: "center", gap: "6px", color: isActive("/pile") ? "#fff" : "#a0a0b0", textDecoration: "none", fontSize: "14px", position: "relative" }}>
           My Pile
           {pileCount > 0 && (
             <span style={{
@@ -555,7 +555,7 @@ export default function NavBar() {
 
         {user ? (
           <div className="pb-nav-row" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <Link href="/profile" className="pb-nav-link" style={{ color: "#a0a0b0", textDecoration: "none", fontSize: "13px" }}>
+            <Link prefetch={false} href="/profile" className="pb-nav-link" style={{ color: "#a0a0b0", textDecoration: "none", fontSize: "13px" }}>
               🎴 {user}
             </Link>
             <button onClick={logout} className="pb-nav-signout" style={{
@@ -564,7 +564,7 @@ export default function NavBar() {
             }}>Sign Out</button>
           </div>
         ) : (
-          <Link href="/auth/login" className="pb-nav-signin" style={{
+          <Link prefetch={false} href="/auth/login" className="pb-nav-signin" style={{
             background: "#ff6b35", color: "#fff", padding: "8px 16px",
             borderRadius: "8px", textDecoration: "none", fontSize: "14px", fontWeight: 600,
             display: "inline-block",
