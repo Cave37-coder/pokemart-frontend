@@ -2,6 +2,7 @@ import Link from "next/link";
 import AddToPileButton from "@/components/AddToPileButton";
 import WishlistHeartButton from "@/components/WishlistHeartButton";
 import { formatPrice, isPriceTbc } from "@/lib/price";
+import SalePrice from "./SalePrice";
 import { getPrinting } from "@/lib/printing";
 
 // Extracted from src/app/cards/page.tsx (2026-08-02) so the Pokedex card-list
@@ -312,7 +313,7 @@ export default function CardTile({
                     </div>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
                         <div>
-                            <div style={{ fontWeight: 700, color: isPlayed ? "#fbbf24" : "#ff6b35", fontSize: "14px" }}>{formatPrice(card.price)}</div>
+                            {card.sale_price ? <SalePrice price={card.price} salePrice={card.sale_price} salePercent={card.sale_percent} size={14} /> : <div style={{ fontWeight: 700, color: isPlayed ? "#fbbf24" : "#ff6b35", fontSize: "14px" }}>{formatPrice(card.price)}</div>}
                             {card.no_store_credit && (
                                 <span title="High-value card: store credit can't be used to pay for it" style={{ display: "inline-block", marginTop: 2, marginRight: 4, fontSize: "9px", fontWeight: 700, color: "#fbbf24", border: "1px solid #fbbf24", borderRadius: 4, padding: "1px 5px" }}>🚫 NO STORE CREDIT</span>
                             )}

@@ -4,6 +4,7 @@ import NavBar from "@/components/NavBar";
 import ProfileCompletionPopup from "@/components/ProfileCompletionPopup";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 import PwaSetup from "@/components/PwaSetup";
+import SaleBanner from "@/components/SaleBanner";
 
 export const metadata: Metadata = {
   title: "PokeBulk SA - Premium Pokemon Cards",
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <GoogleAnalytics />
         <NavBar />
+        <SaleBanner />
         {/* TEMPORARY (2026-06-21) -- remove this line + the import above
             once the 2-week "complete your profile" campaign ends. See
             components/ProfileCompletionPopup.tsx for the removal note. */}

@@ -65,6 +65,9 @@ export interface Card {
   stock: number;
   in_stock: boolean;
   price_lock?: boolean;
+  sale_price?: string | null;   // live sale price (null = not on sale); price is always the regular price
+  sale_percent?: string | null;
+  sale_name?: string;
   no_store_credit?: boolean; // high-value card: can't be paid for with store credit
   tcgplayer_id: string;
   gengar_id: string;

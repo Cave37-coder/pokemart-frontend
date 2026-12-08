@@ -4,12 +4,13 @@
 // Landing = set tiles (with logos); pick a set and/or a product type to see products. Add to Pile works like cards.
 import { useEffect, useMemo, useState, useCallback } from "react";
 import AddToPileButton from "@/components/AddToPileButton";
+import SalePrice from "@/components/SalePrice";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://pokemart-api-production.up.railway.app";
 
 interface Sealed {
   id: number; name: string; sealed_set_name: string; card_subtypes: string;
-  image_url: string; price: string; stock: number; in_stock: boolean;
+  image_url: string; price: string; sale_price?: string | null; sale_percent?: string | null; stock: number; in_stock: boolean;
 }
 type Facet = { name: string; count: number };
 type SetInfo = { name: string; logo_url: string; release_date?: string };
@@ -198,7 +199,7 @@ export default function SealedPage() {
                         <div style={{ color: "#fff", fontSize: "13px", fontWeight: 600, lineHeight: 1.3 }}>{a.name}</div>
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto" }}>
-                        <span style={{ color: "#ff6b35", fontSize: "16px", fontWeight: 700 }}>R{parseFloat(a.price).toFixed(2)}</span>
+                        {a.sale_price ? <SalePrice price={a.price} salePrice={a.sale_price} salePercent={a.sale_percent} size={16} /> : <span style={{ color: "#ff6b35", fontSize: "16px", fontWeight: 700 }}>R{parseFloat(a.price).toFixed(2)}</span>}
                         <span style={{ color: a.in_stock ? "#66cc66" : "#aa5555", fontSize: "11px", fontWeight: 600 }}>{a.in_stock ? `${a.stock} in stock` : "Out of stock"}</span>
                       </div>
                       <AddToPileButton productId={a.id} hasStock={a.in_stock} price={parseFloat(a.price)} name={a.name} />

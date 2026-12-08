@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { trackBeginCheckout } from "@/lib/analytics";
 import { authFetch, SessionExpiredError } from "@/lib/api";
+import SalePrice from "@/components/SalePrice";
 
 interface CartItem {
   id: number;
@@ -12,6 +13,8 @@ interface CartItem {
     id: number;
     name: string;
     price: string;
+    sale_price?: string | null;
+    sale_percent?: string | null;
     stock: number;
     image_small_url: string;
     card_set: { code: string; name: string };
@@ -177,7 +180,7 @@ export default function PilePage() {
                         {item.product.card_set?.name} · {item.product.rarity?.replace(/_/g, " ").toUpperCase()}
                       </div>
                       <div style={{ fontSize: 11, color: "#a0a0b0" }}>
-                        Qty: {item.quantity} × R {parseFloat(item.product.price).toFixed(2)}
+                        Qty: {item.quantity} × {item.product.sale_price ? <SalePrice price={item.product.price} salePrice={item.product.sale_price} salePercent={item.product.sale_percent} size={11} inline /> : `R ${parseFloat(item.product.price).toFixed(2)}`}
                       </div>
                       {item.product.no_store_credit && (
                         <div style={{ marginTop: 4, fontSize: 11, fontWeight: 700, color: "#fbbf24" }}
