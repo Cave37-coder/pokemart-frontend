@@ -179,6 +179,7 @@ export default function NavBar() {
     // collection-related lives under the single "My Collection" dropdown below.
     { href: "/accessories", label: "Accessories" },
     { href: "/sealed", label: "Sealed" },
+    { href: "/auctions", label: "🔨 Auctions" },
   ];
 
   const collectionLinks = [
