@@ -29,13 +29,12 @@ interface Order {
 }
 
 const STEPS = [
-  { key:"pending",   label:"Order confirmed" },
-  { key:"printed",   label:"Order printed" },
+  { key:"pending",   label:"Order received" },
+  { key:"printed",   label:"Order processed to pack" },
   { key:"packed",    label:"Order being packed" },
-  { key:"booked",    label:"Courier being booked" },
+  { key:"booked",    label:"Courier to be booked" },
   { key:"ready",     label:"Ready for collection" },
-  { key:"collected", label:"Deposited at Pudo Locker" },
-  { key:"invoiced",  label:"Complete" },
+  { key:"invoiced",  label:"Completed - deposited / collected" },
 ];
 
 const STATUS_COLOR: Record<string,string> = {

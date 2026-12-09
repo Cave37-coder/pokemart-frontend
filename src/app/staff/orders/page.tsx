@@ -27,15 +27,14 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://pokemart-api-product
 // inside Django admin itself.
 
 const STATUS_CHOICES: [string, string][] = [
+  ["pending", "Order Received"],
   ["awaiting_payment", "Awaiting PayFast Payment"],
-  ["pending", "Order Confirmed"],
-  ["pending_eft", "Awaiting EFT Payment"],
-  ["printed", "Order Printed"],
+  ["pending_eft", "Awaiting EFT Payment (PoP)"],
+  ["printed", "Order Processed to Pack"],
   ["packed", "Order Being Packed"],
-  ["booked", "Courier Being Booked"],
+  ["booked", "Courier to be Booked"],
   ["ready", "Ready for Collection"],
-  ["collected", "Deposited at Pudo Locker"],
-  ["invoiced", "Complete"],
+  ["invoiced", "Completed - Deposited / Collected"],
   ["cancelled", "Cancelled"],
 ];
 
@@ -473,7 +472,7 @@ function OrderManageRow({ order, onSaved }: { order: AdminOrder; onSaved: () => 
           ) : (
             <>
               <span style={{ fontSize: 12, color: order.pudo_locker_code ? "#ccc" : "#f59e0b" }}>
-                {order.pudo_locker_code ? `Locker ${order.pudo_locker_code} — books automatically when you set “Courier Being Booked”.` : "No locker code on this order — pick the locker below before booking."}
+                {order.pudo_locker_code ? `Locker ${order.pudo_locker_code} — books automatically when you set “Courier to be Booked”.` : "No locker code on this order — pick the locker below before booking."}
               </span>
               <button style={btn} onClick={pudoBook} disabled={pudoBusy || !order.pudo_locker_code}>{pudoBusy ? "Booking…" : "📦 Book Pudo now"}</button>
             </>
