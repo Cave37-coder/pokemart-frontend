@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authFetch, SessionExpiredError } from "@/lib/api";
+import { shareLabelPng } from "@/lib/downloadLabel";
 
 // Live Pull Sheet (2026-12-07): tick cards off on screen instead of printing the pull sheet. A card you can't
 // find is recorded as Missing (site stock set to 0) and can then be refunded as store credit (if the customer
@@ -166,6 +167,13 @@ export default function PullSheetTab() {
         </div>
         <div style={{ color: "#a0a0b0", fontSize: 12, marginTop: 4 }}>{sheet.done}/{sheet.total} lines done ({pct}%)</div>
         {hasPending && <button disabled={busy} onClick={() => window.confirm("Mark every remaining line as pulled?") && act("pull_all")} style={{ ...btn("#2563eb"), marginTop: 8 }}>✓ Mark all remaining as pulled</button>}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+          {([["💌 Thank-you 40×30", `/api/orders/admin/${sheet.order_id}/thankyou/?size=40x30`, `thankyou-40x30-order-${sheet.order_id}.png`],
+             ["💌 Thank-you 14×40", `/api/orders/admin/${sheet.order_id}/thankyou/`, `thankyou-order-${sheet.order_id}.png`],
+             ["🏷 Tag 40×30", `/api/orders/admin/${sheet.order_id}/label/`, `label-order-${sheet.order_id}.png`]] as const).map(([t, path, fn]) => (
+            <button key={t} onClick={async () => { const m = await shareLabelPng(path, fn); if (m) setError(m); }} style={{ ...btn("#2a2a3a"), padding: "10px 14px" }}>📲 {t}</button>
+          ))}
+        </div>
         {allDone && <div style={{ color: "#4ade80", fontWeight: 700, marginTop: 8 }}>✓ All lines done — order moved to “{sheet.status_label}”.</div>}
       </div>
       {error && <div style={{ color: "#ff6b6b", marginBottom: 10 }}>{error}</div>}
