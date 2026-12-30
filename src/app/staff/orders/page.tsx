@@ -2,7 +2,7 @@
 import { useEffect, useState, useCallback, Fragment } from "react";
 import Link from "next/link";
 import { authFetch, SessionExpiredError } from "@/lib/api";
-import { downloadLabelPng } from "@/lib/downloadLabel";
+import { downloadLabelPng, shareLabelPng } from "@/lib/downloadLabel";
 import LockerPicker from "@/components/LockerPicker";
 import BuyingTab from "./BuyingTab";
 import TradeDayTab from "./TradeDayTab";
@@ -694,9 +694,10 @@ function OrdersTab({ fixedStatus = "" }: { fixedStatus?: string }) {
                         <a style={btn} href={`${API_URL}/api/print/order/${o.id}/`} target="_blank" rel="noreferrer">🖨 Pull Sheet</a>
                         <a style={btn} href={`${API_URL}/api/print/invoice/${o.id}/`} target="_blank" rel="noreferrer">📄 Invoice</a>
                         <a style={btn} href={`${API_URL}/api/print/label/${o.id}/`} target="_blank" rel="noreferrer">🏷 Label</a>
-                        <button style={btn} title="40x30 mm tag for the Volkano label printer (open in Labelnize > Image Printing)" onClick={async () => { const m = await downloadLabelPng(`/api/orders/admin/${o.id}/label/`, `label-order-${o.id}.png`); if (m) alert(m); }}>🏷 Tag 40×30</button>
-                        <button style={btn} title="14x40 mm Thank-you sticker with the customer's name (lying down). Shift-click for the standing version." onClick={async (e) => { const m = await downloadLabelPng(`/api/orders/admin/${o.id}/thankyou/${e.shiftKey ? "?portrait=1" : ""}`, `thankyou-order-${o.id}.png`); if (m) alert(m); }}>💌 Thank-you 14×40</button>
-                        <button style={btn} title="40x30 mm Thank-you sticker: big logo, THANK YOU! and the customer's first name." onClick={async () => { const m = await downloadLabelPng(`/api/orders/admin/${o.id}/thankyou/?size=40x30`, `thankyou-40x30-order-${o.id}.png`); if (m) alert(m); }}>💌 Thank-you 40×30</button>
+                        <button style={btn} title="40x30 mm tag for the Volkano label printer (open in Labelnize > Image Printing)" onClick={async () => { const m = await shareLabelPng(`/api/orders/admin/${o.id}/label/`, `label-order-${o.id}.png`); if (m) alert(m); }}>🏷 Tag 40×30</button>
+                        <button style={btn} title="14x40 mm Thank-you sticker with the customer's name (lying down). Shift-click for the standing version." onClick={async (e) => { const m = await shareLabelPng(`/api/orders/admin/${o.id}/thankyou/${e.shiftKey ? "?portrait=1" : ""}`, `thankyou-order-${o.id}.png`); if (m) alert(m); }}>💌 Thank-you 14×40</button>
+                        <button style={btn} title="40x30 mm Thank-you sticker: big logo, THANK YOU! and the customer's first name." onClick={async () => { const m = await shareLabelPng(`/api/orders/admin/${o.id}/thankyou/?size=40x30`, `thankyou-40x30-order-${o.id}.png`); if (m) alert(m); }}>💌 Thank-you 40×30</button>
+                        {o.payment_method === "coc" && <button style={btn} title="40x30 mm Cash-on-Collection sticker: order # and the amount still to pay." onClick={async () => { const m = await shareLabelPng(`/api/orders/admin/${o.id}/coc-label/`, `coc-order-${o.id}.png`); if (m) alert(m); }}>💵 COC 40×30</button>}
                         <button style={btn} title="Use some of this customer's store credit on this order (e.g. an order placed before store credit existed)."
                           onClick={async () => {
                             try {
