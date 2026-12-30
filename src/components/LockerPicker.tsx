@@ -67,7 +67,7 @@ export default function LockerPicker({
     <div>
       {!manual && (
         <>
-          <input style={inp} value={q} onChange={e => setQ(e.target.value)} placeholder="Search your Pudo locker or kiosk — e.g. Birchleigh, Sandton City, CG54" />
+          <input style={inp} value={q} onChange={e => setQ(e.target.value)} placeholder="Search your Pudo locker or kiosk — e.g. Birchleigh, Sandton City, or the code" />
           {busy && <div style={{ color: muted, fontSize: 11, marginTop: 6 }}>Searching…</div>}
           {hits.length > 0 && (
             <div style={{ marginTop: 6, maxHeight: 240, overflowY: "auto", border: "1px solid #2a2a3a", borderRadius: 8 }}>
@@ -98,8 +98,8 @@ export default function LockerPicker({
             <input style={inp} value={value.address} onChange={e => onChange({ name: value.name, address: e.target.value, code: value.code })} placeholder="e.g. Mooifontein Rd, Birchleigh North" />
           </div>
           <div>
-            <label style={{ fontSize: 11, color: muted, display: "block", marginBottom: 4 }}>Locker code (optional — on the Pudo app or sticker, e.g. CG54)</label>
-            <input style={inp} value={value.code} onChange={e => onChange({ name: value.name, address: value.address, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 32) })} placeholder="e.g. CG54" />
+            <label style={{ fontSize: 11, color: muted, display: "block", marginBottom: 4 }}>Locker code (optional — on the Pudo app or sticker, e.g. CG123)</label>
+            <input style={inp} value={value.code} onChange={e => onChange({ name: value.name, address: value.address, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 32) })} placeholder="e.g. CG123" />
           </div>
         </div>
       )}
