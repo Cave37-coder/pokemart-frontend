@@ -186,8 +186,9 @@ function groupSets(sets: SetOpt[]) {
 // Same layout idea as the Manual Invoice POS: pick a set to list every card in
 // it (or type 2+ characters to search all sets), then click Add / Add all.
 // Data: GET /api/orders/admin/buy-invoices/browse/ (staff, JWT).
-function CardBrowser({ onAdd, onAddMany, inInvoice }: {
+function CardBrowser({ onAdd, onAddMany, inInvoice, kind = "cards", inStock = false }: {
   onAdd: (p: BrowseCard) => void; onAddMany: (ps: BrowseCard[]) => void; inInvoice: Record<number, number>;
+  kind?: "cards" | "sealed"; inStock?: boolean;   // 2026-12-30: Sealed tab + In stock / Show all toggle
 }) {
   const [sets, setSets] = useState<SetOpt[]>([]);
   const [setCode, setSetCode] = useState("");
@@ -207,14 +208,16 @@ function CardBrowser({ onAdd, onAddMany, inInvoice }: {
   // re-queries the server (term debounced). No set -> needs 2+ characters.
   useEffect(() => {
     const q = term.trim();
-    if (!setCode && q.length < 2) { setResults([]); setErr(""); return; }
+    if (kind === "cards" && !setCode && q.length < 2) { setResults([]); setErr(""); return; }
     const t = setTimeout(async () => {
       setLoading(true); setErr("");
       try {
         const qs = new URLSearchParams();
+        qs.set("kind", kind);
+        qs.set("in_stock", inStock ? "1" : "0");
         if (q) qs.set("term", q);
-        if (setCode) qs.set("set_code", setCode);
-        if (variant) qs.set("variant", variant);
+        if (kind === "cards" && setCode) qs.set("set_code", setCode);
+        if (kind === "cards" && variant) qs.set("variant", variant);
         const res = await authFetch(`/api/orders/admin/buy-invoices/browse/?${qs}`);
         if (!res.ok) throw new Error();
         setResults((await res.json()).results || []);
@@ -224,14 +227,14 @@ function CardBrowser({ onAdd, onAddMany, inInvoice }: {
       } finally { setLoading(false); }
     }, 300);
     return () => clearTimeout(t);
-  }, [setCode, variant, term]);
+  }, [setCode, variant, term, kind, inStock]);
 
   const shown = results;
 
   return (
     <div style={{ background: "#12121a", border: "1px solid #2a2a3a", borderRadius: 10, padding: 12 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-        <select style={{ ...inp, flex: 1.6, minWidth: 200 }} value={setCode} onChange={(e) => setSetCode(e.target.value)}>
+        {kind === "cards" && <select style={{ ...inp, flex: 1.6, minWidth: 200 }} value={setCode} onChange={(e) => setSetCode(e.target.value)}>
           <option value="">All sets (free search)</option>
           {groupSets(sets).map((g) => (
             <optgroup key={g.era} label={g.label}>
@@ -242,17 +245,17 @@ function CardBrowser({ onAdd, onAddMany, inInvoice }: {
               ))}
             </optgroup>
           ))}
-        </select>
-        <select style={{ ...inp, flex: 1, minWidth: 140 }} value={variant} onChange={(e) => setVariant(e.target.value)}>
+        </select>}
+        {kind === "cards" && <select style={{ ...inp, flex: 1, minWidth: 140 }} value={variant} onChange={(e) => setVariant(e.target.value)}>
           <option value="">All variants</option>
           {VARIANT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
+        </select>}
         <input style={{ ...inp, flex: 2, minWidth: 200 }} value={term} onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search cards by name or set... (2+ characters), or pick a set above to browse it" />
+          placeholder={kind === "sealed" ? "Search sealed (booster box, ETB, set name…) — blank lists everything" : "Search cards by name or set... (2+ characters), or pick a set above to browse it"} />
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, minHeight: 24 }}>
         <span style={{ fontSize: 11, color: "#888" }}>
-          {loading ? "Loading…" : err ? <span style={{ color: "#EF4444" }}>{err}</span> : results.length ? `${shown.length} card(s) shown` : "Pick a set to browse it, or start typing to search."}
+          {loading ? "Loading…" : err ? <span style={{ color: "#EF4444" }}>{err}</span> : results.length ? `${shown.length} ${kind === "sealed" ? "product(s)" : "card(s)"} shown` : kind === "sealed" ? "No sealed products match." : "Pick a set to browse it, or start typing to search."}
         </span>
         {shown.length > 0 && (
           <button style={{ ...btnGreen, background: "#2fbf71", color: "#0d0d12" }} onClick={() => onAddMany(shown)}>
@@ -269,7 +272,7 @@ function CardBrowser({ onAdd, onAddMany, inInvoice }: {
               <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", marginBottom: 2 }}>{c.name}</div>
               <div style={{ fontSize: 10, color: "#888", marginBottom: 6 }}>
-                {[!setCode && c.set_name, c.card_number && `#${c.card_number}`, c.variant].filter(Boolean).join(" · ")}
+                {[(!setCode || kind === "sealed") && c.set_name, c.card_number && `#${c.card_number}`, c.variant].filter(Boolean).join(" · ")}
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 6 }}>
                 <span style={{ color: "#ff6b35", fontWeight: 700 }}>{c.price > 0 ? money(c.price) : "no price"}</span>
@@ -307,7 +310,7 @@ const ACC_CATEGORIES: [string, string][] = [
   ["supplies", "Supplies"], ["sealed", "Sealed Product"], ["other", "Other"],
 ];
 
-function AccessoryBrowser({ onAdd, inInvoice }: { onAdd: (a: BrowseAccessory) => void; inInvoice: Record<number, number> }) {
+function AccessoryBrowser({ onAdd, inInvoice, inStock = false }: { onAdd: (a: BrowseAccessory) => void; inInvoice: Record<number, number>; inStock?: boolean }) {
   const [category, setCategory] = useState("");
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<BrowseAccessory[]>([]);
@@ -334,6 +337,7 @@ function AccessoryBrowser({ onAdd, inInvoice }: { onAdd: (a: BrowseAccessory) =>
         const qs = new URLSearchParams();
         if (q) qs.set("term", q);
         if (category) qs.set("category", category);
+        qs.set("in_stock", inStock ? "1" : "0");
         const res = await authFetch(`/api/orders/admin/buy-invoices/accessories/?${qs}`);
         if (!res.ok) throw new Error();
         setResults((await res.json()).results || []);
@@ -343,7 +347,7 @@ function AccessoryBrowser({ onAdd, inInvoice }: { onAdd: (a: BrowseAccessory) =>
       } finally { setLoading(false); }
     }, 300);
     return () => clearTimeout(t);
-  }, [category, term, reload]);
+  }, [category, term, reload, inStock]);
 
   const createNew = async () => {
     setNBusy(true); setNMsg("");
@@ -521,7 +525,8 @@ function InvoiceEditor({ initial, onSaved, onCancel }: { initial?: BuyInvoice; o
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [browseMode, setBrowseMode] = useState<"cards" | "accessories">("cards");
+  const [browseMode, setBrowseMode] = useState<"cards" | "sealed" | "accessories">("cards");
+  const [browseOnlyStock, setBrowseOnlyStock] = useState(false);   // 2026-12-30: In stock / Show all (buying in defaults to Show all)
 
   const makeLine = (p: BrowseCard): BuyLine => {
     const tcg = p.price > 0 ? p.price : null;
@@ -677,14 +682,19 @@ function InvoiceEditor({ initial, onSaved, onCancel }: { initial?: BuyInvoice; o
         <div style={{ fontSize: 11, color: "#e0b050" }}>This invoice is {initial?.status_display}. Lines are locked — use “Back to draft” on the list to change them.</div>
       ) : (
         <>
-        <div style={{ display: "flex", gap: 6 }}>
-          {([["cards", "Cards"], ["accessories", "Accessories & sealed"]] as const).map(([m, label]) => (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          {([["cards", "Cards"], ["sealed", "Sealed"], ["accessories", "Accessories"]] as const).map(([m, label]) => (
             <button key={m} style={browseMode === m ? btnPrimary : btn} onClick={() => setBrowseMode(m)}>{label}</button>
           ))}
+          <span style={{ marginLeft: "auto", display: "inline-flex" }}>
+            {([[true, "In stock"], [false, "Show all"]] as const).map(([v, label]) => (
+              <button key={label} style={{ ...(browseOnlyStock === v ? btnPrimary : btn), borderRadius: v ? "8px 0 0 8px" : "0 8px 8px 0" }} onClick={() => setBrowseOnlyStock(v)}>{label}</button>
+            ))}
+          </span>
         </div>
-        {browseMode === "cards"
-          ? <CardBrowser onAdd={(c) => addCards([c])} onAddMany={addCards} inInvoice={inInvoice} />
-          : <AccessoryBrowser onAdd={addAccessory} inInvoice={accInInvoice} />}
+        {browseMode === "accessories"
+          ? <AccessoryBrowser onAdd={addAccessory} inInvoice={accInInvoice} inStock={browseOnlyStock} />
+          : <CardBrowser key={browseMode} kind={browseMode} onAdd={(c) => addCards([c])} onAddMany={addCards} inInvoice={inInvoice} inStock={browseOnlyStock} />}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
           <button style={btn} onClick={addFree}>+ Off-catalogue line</button>
           <span style={{ fontSize: 11, color: "#888", display: "inline-flex", alignItems: "center", gap: 6 }}>
