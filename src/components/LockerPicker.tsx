@@ -40,7 +40,7 @@ export default function LockerPicker({
       try {
         const res = await fetch(`${API_URL}/api/pudo/lockers/?q=${encodeURIComponent(q.trim())}`);
         const d = await res.json().catch(() => ({}));
-        if (!res.ok) { setErr("Locker search is unavailable right now — you can type the details instead."); setManual(true); setHits([]); }
+        if (!res.ok) { setErr("Locker search is unavailable right now — you can type the details instead." + (d.error ? ` (${String(d.error).slice(0, 160)})` : "")); setManual(true); setHits([]); }
         else setHits(d.results || []);
       } catch { setErr("Locker search is unavailable right now — you can type the details instead."); setManual(true); }
       finally { setBusy(false); }
