@@ -44,6 +44,8 @@ const ALWAYS_SPECIAL_CODES = new Set([
     "BRSTG", "ASRTG", "LORTG", "SITTG", "CRZGG",
     // Trick or Trade
     "TT22", "TT23", "TT24",
+    // Holiday Calendar
+    "HC22", "HC23", "HC24", "HC25",
     // Prize Pack
     "PRIZEPACK", "PPS1", "PPS2", "PPS3", "PPS4", "PPS5", "PPS6", "PPS7", "PPS8",
     // WCD & Exclusives / shells / duplicates with 0 records
@@ -75,6 +77,7 @@ const SPECIAL_GROUP_DEFS = [
     { label: "McDonalds", color: "#EF4444", codePatterns: ["MCD"] },
     { label: "Trainer Gallery", color: "#8B5CF6", codePatterns: ["BRSTG", "ASRTG", "LORTG", "SITTG", "CRZGG"] },
     { label: "Trick or Trade", color: "#EC4899", codePatterns: ["TT22", "TT23", "TT24"] },
+    { label: "Holiday Calendar", color: "#38BDF8", codePatterns: ["HC22", "HC23", "HC24", "HC25"] },
     { label: "Prize Pack", color: "#F97316", codePatterns: ["PPS1", "PPS2", "PPS3", "PPS4", "PPS5", "PPS6", "PPS7", "PPS8", "PRIZEPACK"] },
     { label: "Radiant Collections", color: "#06B6D4", codePatterns: ["GENRC", "LTRRC"] },
     { label: "Shiny Vault", color: "#6366F1", codePatterns: ["HIFSV", "SHFSV"] },
