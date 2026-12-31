@@ -42,3 +42,28 @@ export async function shareLabelPng(path: string, filename: string): Promise<str
     return "Could not create the label — check your connection.";
   }
 }
+
+// Several stickers in ONE Android share sheet (2026-12-31, Claim Sale). Falls back to separate downloads.
+export async function shareLabelPngs(labels: { path: string; filename: string }[]): Promise<string> {
+  if (labels.length === 1) return shareLabelPng(labels[0].path, labels[0].filename);
+  try {
+    const files = await Promise.all(labels.map(async (l) => {
+      const res = await authFetch(l.path);
+      if (!res.ok) throw new Error("label");
+      return new File([await res.blob()], l.filename, { type: "image/png" });
+    }));
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (nav.share && nav.canShare && nav.canShare({ files })) {
+      try { await nav.share({ files, title: "Stickers" }); return ""; }
+      catch (e) { if ((e as Error)?.name === "AbortError") return ""; /* else fall back to downloads */ }
+    }
+    for (const l of labels) {
+      const m = await downloadLabelPng(l.path, l.filename);
+      if (m) return m;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return "";
+  } catch {
+    return "Could not create the stickers — check your connection.";
+  }
+}

@@ -19,7 +19,7 @@ interface SearchRow {
 }
 type Kind = "cards" | "accessories" | "sealed";
 interface Facets { sets?: string[]; types?: string[]; categories?: [string, string][] }
-interface SetOpt { code: string; name: string; release_date: string; era_code: string }
+export interface SetOpt { code: string; name: string; release_date: string; era_code: string }
 interface Meta { total: number; page: number; pages: number }
 
 // Same set grouping + variant list as the Manual Invoice POS.
@@ -29,7 +29,7 @@ const ERA_LABELS: Record<string, string> = {
   BW: "Black & White", HGSS: "HG&SS", DP: "D&P / Platinum", EX: "EX Era", WotCO: "e-Card", WotCL: "Legendary",
   WotCN: "Neo", WotC: "WotC Base", OTHER: "Special / Other", PROMO: "Promos",
 };
-const VARIANTS: [string, string][] = [
+export const VARIANTS: [string, string][] = [
   ["N", "Normal"], ["H", "Holo"], ["RH", "Reverse Holo"], ["CH", "Cosmos Holo"], ["DE", "Deck Exclusive"],
   ["DEH", "Deck Exclusive Holo"], ["CI", "Cracked Ice Holo"], ["TI", "Tinsel Holo"], ["ST", "30th Celebration Stamp"],
   ["FE", "1st Edition"], ["PB", "Poke Ball"], ["MB", "Master Ball"], ["FB", "Friend Ball"], ["LB", "Love Ball"],
@@ -37,8 +37,8 @@ const VARIANTS: [string, string][] = [
   ["V", "V"], ["VMAX", "VMAX"], ["VSTAR", "VSTAR"], ["RR", "Rainbow Rare"], ["RAD", "Radiant"],
 ];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const fmtRelease = (d: string) => { const p = (d || "").split("-"); return p.length === 3 ? `${MONTHS[parseInt(p[1], 10) - 1] || ""} ${p[0]}` : d || ""; };
-function groupSets(sets: SetOpt[]) {
+export const fmtRelease = (d: string) => { const p = (d || "").split("-"); return p.length === 3 ? `${MONTHS[parseInt(p[1], 10) - 1] || ""} ${p[0]}` : d || ""; };
+export function groupSets(sets: SetOpt[]) {
   const sorted = sets.slice().sort((a, b) => (!a.release_date && !b.release_date ? 0 : !a.release_date ? 1 : !b.release_date ? -1 : b.release_date.localeCompare(a.release_date)));
   const byEra: Record<string, SetOpt[]> = {};
   sorted.forEach((s) => { (byEra[s.era_code || "OTHER"] = byEra[s.era_code || "OTHER"] || []).push(s); });

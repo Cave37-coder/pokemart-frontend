@@ -170,7 +170,8 @@ export default function PullSheetTab() {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
           {([["💌 Thank-you 40×30", `/api/orders/admin/${sheet.order_id}/thankyou/?size=40x30`, `thankyou-40x30-order-${sheet.order_id}.png`],
              ["💌 Thank-you 14×40", `/api/orders/admin/${sheet.order_id}/thankyou/`, `thankyou-order-${sheet.order_id}.png`],
-             ["🏷 Tag 40×30", `/api/orders/admin/${sheet.order_id}/label/`, `label-order-${sheet.order_id}.png`]] as const).map(([t, path, fn]) => (
+             ["🏷 Tag 40×30", `/api/orders/admin/${sheet.order_id}/label/`, `label-order-${sheet.order_id}.png`],
+             ...(sheet.payment_method === "coc" ? [["💵 COC 40×30", `/api/orders/admin/${sheet.order_id}/coc-label/`, `coc-order-${sheet.order_id}.png`]] : [])] as unknown as [string, string, string][]).map(([t, path, fn]) => (
             <button key={t} onClick={async () => { const m = await shareLabelPng(path, fn); if (m) setError(m); }} style={{ ...btn("#2a2a3a"), padding: "10px 14px" }}>📲 {t}</button>
           ))}
         </div>

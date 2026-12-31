@@ -6,6 +6,7 @@ import { downloadLabelPng, shareLabelPng } from "@/lib/downloadLabel";
 import LockerPicker from "@/components/LockerPicker";
 import BuyingTab from "./BuyingTab";
 import TradeDayTab from "./TradeDayTab";
+import ClaimSaleTab from "./ClaimSaleTab";
 import PullSheetTab from "./PullSheetTab";
 import CouponsTab from "./CouponsTab";
 import SalesTab from "./SalesTab";
@@ -919,7 +920,7 @@ function InvoicesTab() {
 // ─────────────────────────────────────────────────────────────────────────
 
 export default function StaffOrdersPage() {
-  const [tab, setTab] = useState<"orders" | "collection" | "invoices" | "buying" | "tradeday" | "pull" | "coupons" | "sales" | "bucks" | "auctions">("orders");
+  const [tab, setTab] = useState<"orders" | "collection" | "invoices" | "buying" | "tradeday" | "claimsale" | "pull" | "coupons" | "sales" | "bucks" | "auctions">("orders");
   const [isStaff, setIsStaff] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -960,19 +961,19 @@ export default function StaffOrdersPage() {
 
         {/* wraps onto extra lines so every tab (incl. Trade Day) is reachable on a phone */}
         <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
-          {(["orders", "pull", "collection", "invoices", "buying", "tradeday", "coupons", "sales", "bucks", "auctions"] as const).map((t) => (
+          {(["orders", "pull", "collection", "invoices", "buying", "tradeday", "claimsale", "coupons", "sales", "bucks", "auctions"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} style={{
               background: tab === t ? "#ff6b35" : "transparent",
               border: `1px solid ${tab === t ? "#ff6b35" : "#2a2a3a"}`,
               color: tab === t ? "#fff" : "#a0a0b0",
               padding: "9px 18px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer",
             }}>
-              {t === "orders" ? "📦 Orders" : t === "pull" ? "📋 Pull Sheet" : t === "coupons" ? "🎟 Coupons" : t === "sales" ? "🔥 Sales" : t === "bucks" ? "⭐ Bulk Bucks" : t === "auctions" ? "🔨 Auctions" : t === "collection" ? "📬 Collection Orders" : t === "invoices" ? "🧾 Manual Invoices" : t === "buying" ? "🛒 Buying Invoices" : "🎒 Trade Day"}
+              {t === "orders" ? "📦 Orders" : t === "pull" ? "📋 Pull Sheet" : t === "coupons" ? "🎟 Coupons" : t === "sales" ? "🔥 Sales" : t === "bucks" ? "⭐ Bulk Bucks" : t === "auctions" ? "🔨 Auctions" : t === "collection" ? "📬 Collection Orders" : t === "invoices" ? "🧾 Manual Invoices" : t === "buying" ? "🛒 Buying Invoices" : t === "claimsale" ? "🙋 Claim Sale" : "🎒 Trade Day"}
             </button>
           ))}
         </div>
 
-        {tab === "orders" ? <OrdersTab key="orders" /> : tab === "pull" ? <PullSheetTab /> : tab === "coupons" ? <CouponsTab /> : tab === "sales" ? <SalesTab /> : tab === "bucks" ? <BulkBucksTab /> : tab === "auctions" ? <AuctionsTab /> : tab === "collection" ? <OrdersTab key="collection" fixedStatus="ready" /> : tab === "invoices" ? <InvoicesTab /> : tab === "buying" ? <BuyingTab /> : <TradeDayTab />}
+        {tab === "orders" ? <OrdersTab key="orders" /> : tab === "pull" ? <PullSheetTab /> : tab === "coupons" ? <CouponsTab /> : tab === "sales" ? <SalesTab /> : tab === "bucks" ? <BulkBucksTab /> : tab === "auctions" ? <AuctionsTab /> : tab === "collection" ? <OrdersTab key="collection" fixedStatus="ready" /> : tab === "invoices" ? <InvoicesTab /> : tab === "buying" ? <BuyingTab /> : tab === "claimsale" ? <ClaimSaleTab /> : <TradeDayTab />}
       </div>
     </div>
   );
