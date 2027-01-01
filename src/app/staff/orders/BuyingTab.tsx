@@ -1394,13 +1394,13 @@ export default function BuyingTab() {
   }, [page, status, kind, search]);
   useEffect(() => { load(); }, [load]);
 
-  const act = async (inv: BuyInvoice, action: string, confirmText?: string) => {
+  const act = async (inv: BuyInvoice, action: string, confirmText?: string, extra: Record<string, string> = {}) => {
     if (confirmText && !window.confirm(confirmText)) return;
     setBusyId(inv.id); setMsg(""); setError("");
     try {
       const res = await authFetch(`/api/orders/admin/buy-invoices/${inv.id}/action/`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, payment_method: payMethod[inv.id] || "" }),
+        body: JSON.stringify({ action, payment_method: payMethod[inv.id] || "", ...extra }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) { setError(`${inv.buy_number}: ${body.error || "action failed"}`); return; }
@@ -1409,6 +1409,15 @@ export default function BuyingTab() {
     } catch (e) {
       setError(e instanceof SessionExpiredError ? "Session expired — please sign in again." : "Request failed — check your connection.");
     } finally { setBusyId(null); }
+  };
+
+  // 2027-01-01: the box # can be changed at any time, also after completion (it is only where the cards are kept).
+  const changeBox = (inv: BuyInvoice) => {
+    const ans = window.prompt(`New box number for ${inv.buy_number} (${inv.seller_name})`, inv.box_number ? String(inv.box_number) : "");
+    if (ans === null) return;
+    const box = ans.trim();
+    if (!/^\d+$/.test(box) || Number(box) < 1) { setMsg(""); setError(`${inv.buy_number}: box number must be a whole number.`); return; }
+    if (Number(box) !== inv.box_number) act(inv, "set_box", undefined, { box_number: box });
   };
 
   const emailReceipt = (inv: BuyInvoice) => {
@@ -1482,7 +1491,11 @@ export default function BuyingTab() {
                       {legacy && <div style={{ color: "#666", fontSize: 9 }}>legacy POS</div>}
                       {inv.kind === "bulk" && <div style={{ color: "#a78bfa", fontSize: 9, fontWeight: 700 }}>📦 BULK BUY-IN</div>}
                     </td>
-                    <td style={{ padding: "8px", fontSize: 13, fontWeight: 700, color: "#fff" }}>{inv.box_number ? `📦 ${inv.box_number}` : "—"}</td>
+                    <td style={{ padding: "8px", fontSize: 13, fontWeight: 700, color: "#fff" }}>
+                      {legacy ? (inv.box_number ? `📦 ${inv.box_number}` : "—") : (
+                        <button style={{ ...btn, fontSize: 13, fontWeight: 700, color: "#fff", whiteSpace: "nowrap" }} disabled={busy} title="Change box number" onClick={() => changeBox(inv)}>📦 {inv.box_number || "—"} ✏️</button>
+                      )}
+                    </td>
                     <td style={{ padding: "8px", fontSize: 12, color: "#ddd" }}>
                       {inv.seller_name}{inv.user_username && <span style={{ color: "#4ade80", fontSize: 9, marginLeft: 6 }}>🔗 @{inv.user_username}</span>}
                       <div style={{ color: "#555", fontSize: 10 }}>{inv.seller_email || inv.seller_phone}</div>
