@@ -68,7 +68,7 @@ interface BulkSortRow { id: number; name: string; set_name: string; card_number:
 
 interface BuyInvoice {
   kind?: "standard" | "bulk"; // "bulk" = Bulk Buy-in (bundles registered now, cards sorted into stock later)
-  id: number; buy_number: string; box_number: number | null; amount_paid: string | null; cost_applied: boolean; premium_accepted?: boolean; analysis: Analysis; status: string; status_display: string; stock_mode: string;
+  id: number; buy_number: string; box_number: number | null; box_note?: string; amount_paid: string | null; cost_applied: boolean; premium_accepted?: boolean; analysis: Analysis; status: string; status_display: string; stock_mode: string;
   seller_name: string; seller_email: string; seller_phone: string; user_username: string | null;
   user_id: number | null; user_credit_balance: string | null;
   store_credit_amount: string; amount_owed: string; cash_portion: string;
@@ -494,6 +494,7 @@ function InvoiceEditor({ initial, onSaved, onCancel }: { initial?: BuyInvoice; o
   const [sellerEmail, setSellerEmail] = useState(initial?.seller_email || "");
   const [sellerPhone, setSellerPhone] = useState(initial?.seller_phone || "");
   const [boxNumber, setBoxNumber] = useState(initial?.box_number ? String(initial.box_number) : "");
+  const [boxNote, setBoxNote] = useState(initial?.box_note || "");
   const [sellerNote, setSellerNote] = useState(initial?.seller_note || "");
   const [linked, setLinked] = useState<{ id: number; username: string; balance: string | null } | null>(
     initial?.user_id && initial.user_username ? { id: initial.user_id, username: initial.user_username, balance: initial.user_credit_balance } : null);
@@ -607,7 +608,7 @@ function InvoiceEditor({ initial, onSaved, onCancel }: { initial?: BuyInvoice; o
     try {
       const body: Record<string, unknown> = {
         seller_name: sellerName, seller_email: sellerEmail, seller_phone: sellerPhone,
-        seller_note: sellerNote, internal_note: internalNote,
+        seller_note: sellerNote, internal_note: internalNote, box_note: boxNote,
       };
       if (boxNumber.trim()) body.box_number = boxNumber.trim(); // blank = keep the auto-assigned box
       body.user_id = linked ? linked.id : null;
@@ -645,6 +646,7 @@ function InvoiceEditor({ initial, onSaved, onCancel }: { initial?: BuyInvoice; o
         <div style={{ flex: 1, minWidth: 180 }}><label style={lbl}>Email (for the receipt)</label><input style={{ ...inp, width: "100%" }} value={sellerEmail} onChange={(e) => setSellerEmail(e.target.value)} /></div>
         <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Phone</label><input style={{ ...inp, width: "100%" }} value={sellerPhone} onChange={(e) => setSellerPhone(e.target.value)} /></div>
         <div style={{ width: 120 }}><label style={lbl}>Box #</label><input style={{ ...inp, width: "100%" }} type="number" min="1" value={boxNumber} placeholder={initial ? "" : "Auto"} onChange={(e) => setBoxNumber(e.target.value)} /></div>
+        <div style={{ flex: 1, minWidth: 160 }}><label style={lbl}>What&apos;s in the box</label><input style={{ ...inp, width: "100%" }} maxLength={80} value={boxNote} placeholder="e.g. Pika Restock" onChange={(e) => setBoxNote(e.target.value)} /></div>
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", background: "#12121a", border: "1px solid #2a2a3a", borderRadius: 8, padding: 10 }}>
@@ -928,7 +930,7 @@ function CostPanel({ inv, onChanged }: { inv: BuyInvoice; onChanged: (msg: strin
 // ---- Trace a card: where stock came from (invoice / box / real cost) and what it sold for ----
 interface Trace {
   product: { id: number; name: string; set_name: string; card_number: string; variant: string; condition: string; stock: number; price: string; price_locked: boolean; cost_units: number; avg_cost: string | null; cost_on_hand: string };
-  purchases: { buy_number: string; box_number: number | null; seller: string; date: string; quantity: number; condition: string; invoice_price: string; real_cost: string; sell_price: string | null }[];
+  purchases: { buy_number: string; box_number: number | null; box_note?: string; seller: string; date: string; quantity: number; condition: string; invoice_price: string; real_cost: string; sell_price: string | null }[];
   sales: { source: string; date: string; quantity: number; price: string; unit_cost: string | null }[];
   sales_summary: { units_costed: number; revenue: string; cost: string; profit: string };
 }
@@ -990,7 +992,7 @@ function TracePanel() {
               <thead><tr>{["Invoice", "Box", "Seller", "Date", "Qty", "Cond", "Invoice price", "Real cost", "Sell price"].map(th)}</tr></thead>
               <tbody>{trace.purchases.map((p, i) => (
                 <tr key={i} style={{ borderTop: "1px solid #2a2a3a", fontSize: 11, color: "#ddd" }}>
-                  <td style={{ padding: "4px 8px" }}>{p.buy_number}</td><td style={{ padding: "4px 8px" }}>{p.box_number ? `📦 ${p.box_number}` : "—"}</td>
+                  <td style={{ padding: "4px 8px" }}>{p.buy_number}</td><td style={{ padding: "4px 8px" }}>{p.box_number ? `📦 ${[p.box_number, p.box_note].filter(Boolean).join(" - ")}` : "—"}</td>
                   <td style={{ padding: "4px 8px" }}>{p.seller}</td><td style={{ padding: "4px 8px" }}>{dateFmt(p.date)}</td>
                   <td style={{ padding: "4px 8px" }}>{p.quantity}</td><td style={{ padding: "4px 8px" }}>{p.condition}</td>
                   <td style={{ padding: "4px 8px" }}>{money(p.invoice_price)}</td><td style={{ padding: "4px 8px", fontWeight: 700 }}>{money(p.real_cost)}</td>
@@ -1041,6 +1043,7 @@ function BulkEditor({ initial, onSaved, onCancel }: { initial?: BuyInvoice; onSa
   const [sellerNote, setSellerNote] = useState(initial?.seller_note || "");
   const [internalNote, setInternalNote] = useState(initial?.internal_note || "");
   const [boxNumber, setBoxNumber] = useState(initial?.box_number ? String(initial.box_number) : "");
+  const [boxNote, setBoxNote] = useState(initial?.box_note || "");
   const [linked, setLinked] = useState<{ id: number; username: string; balance: string | null } | null>(
     initial?.user_id && initial.user_username ? { id: initial.user_id, username: initial.user_username, balance: initial.user_credit_balance } : null);
   const [creditAmt, setCreditAmt] = useState(initial && parseFloat(initial.store_credit_amount) > 0 ? String(initial.store_credit_amount) : "");
@@ -1080,7 +1083,7 @@ function BulkEditor({ initial, onSaved, onCancel }: { initial?: BuyInvoice; onSa
     try {
       const body: Record<string, unknown> = {
         kind: "bulk", seller_name: sellerName, seller_email: sellerEmail, seller_phone: sellerPhone,
-        seller_note: sellerNote, internal_note: internalNote, user_id: linked ? linked.id : null,
+        seller_note: sellerNote, internal_note: internalNote, box_note: boxNote, user_id: linked ? linked.id : null,
       };
       if (boxNumber.trim()) body.box_number = boxNumber.trim();
       if (!locked) {
@@ -1112,6 +1115,7 @@ function BulkEditor({ initial, onSaved, onCancel }: { initial?: BuyInvoice; onSa
         <div style={{ flex: 1, minWidth: 180 }}><label style={lbl}>Email (for the receipt)</label><input style={{ ...inp, width: "100%" }} value={sellerEmail} onChange={(e) => setSellerEmail(e.target.value)} /></div>
         <div style={{ flex: 1, minWidth: 140 }}><label style={lbl}>Phone</label><input style={{ ...inp, width: "100%" }} value={sellerPhone} onChange={(e) => setSellerPhone(e.target.value)} /></div>
         <div style={{ width: 120 }}><label style={lbl}>Box #</label><input style={{ ...inp, width: "100%" }} type="number" min="1" value={boxNumber} placeholder={initial ? "" : "Auto"} onChange={(e) => setBoxNumber(e.target.value)} /></div>
+        <div style={{ flex: 1, minWidth: 160 }}><label style={lbl}>What&apos;s in the box</label><input style={{ ...inp, width: "100%" }} maxLength={80} value={boxNote} placeholder="e.g. Pika Restock" onChange={(e) => setBoxNote(e.target.value)} /></div>
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", background: "#12121a", border: "1px solid #2a2a3a", borderRadius: 8, padding: 10 }}>
@@ -1413,11 +1417,13 @@ export default function BuyingTab() {
 
   // 2027-01-01: the box # can be changed at any time, also after completion (it is only where the cards are kept).
   const changeBox = (inv: BuyInvoice) => {
-    const ans = window.prompt(`New box number for ${inv.buy_number} (${inv.seller_name})`, inv.box_number ? String(inv.box_number) : "");
-    if (ans === null) return;
-    const box = ans.trim();
-    if (!/^\d+$/.test(box) || Number(box) < 1) { setMsg(""); setError(`${inv.buy_number}: box number must be a whole number.`); return; }
-    if (Number(box) !== inv.box_number) act(inv, "set_box", undefined, { box_number: box });
+    const now = [inv.box_number, inv.box_note].filter(Boolean).join(" - ");
+    const ans = window.prompt(`Box for ${inv.buy_number} (${inv.seller_name})\nType the box number, then what's in it, e.g. 39 - Pika Restock`, now);
+    if (ans === null || ans.trim() === now) return;
+    // "39", "39 - Pika Restock", "39 Pika Restock", "39: Pika Restock", "Box 39 - Pika Restock"
+    const m = ans.trim().match(/^(?:box\s*)?#?\s*(\d+)(?:\s*[-–—:]\s*|\s+|$)(.*)$/i);
+    if (!m || Number(m[1]) < 1) { setMsg(""); setError(`${inv.buy_number}: start with the box number, e.g. 39 - Pika Restock`); return; }
+    act(inv, "set_box", undefined, { box_number: m[1], box_note: m[2].trim() });
   };
 
   const emailReceipt = (inv: BuyInvoice) => {
@@ -1493,8 +1499,9 @@ export default function BuyingTab() {
                     </td>
                     <td style={{ padding: "8px", fontSize: 13, fontWeight: 700, color: "#fff" }}>
                       {legacy ? (inv.box_number ? `📦 ${inv.box_number}` : "—") : (
-                        <button style={{ ...btn, fontSize: 13, fontWeight: 700, color: "#fff", whiteSpace: "nowrap" }} disabled={busy} title="Change box number" onClick={() => changeBox(inv)}>📦 {inv.box_number || "—"} ✏️</button>
+                        <button style={{ ...btn, fontSize: 13, fontWeight: 700, color: "#fff", whiteSpace: "nowrap" }} disabled={busy} title="Change box number / what's in it" onClick={() => changeBox(inv)}>📦 {inv.box_number || "—"} ✏️</button>
                       )}
+                      {inv.box_note && <div style={{ color: "#a0a0b0", fontSize: 11, fontWeight: 400, marginTop: 4, maxWidth: 130 }}>{inv.box_note}</div>}
                     </td>
                     <td style={{ padding: "8px", fontSize: 12, color: "#ddd" }}>
                       {inv.seller_name}{inv.user_username && <span style={{ color: "#4ade80", fontSize: 9, marginLeft: 6 }}>🔗 @{inv.user_username}</span>}
